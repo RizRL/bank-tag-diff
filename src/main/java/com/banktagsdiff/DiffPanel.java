@@ -9,6 +9,7 @@ import java.text.ParseException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
+import java.util.function.IntConsumer;
 import javax.inject.Inject;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
@@ -22,6 +23,7 @@ import javax.swing.JPanel;
 import javax.swing.JPopupMenu;
 import net.runelite.client.callback.ClientThread;
 import net.runelite.client.game.ItemManager;
+import net.runelite.client.ui.FontManager;
 import net.runelite.client.ui.PluginPanel;
 import net.runelite.client.util.QuantityFormatter;
 
@@ -81,11 +83,18 @@ class DiffPanel extends PluginPanel {
 		}
 
 		LayoutRules rules = view.getRules();
-		addRow(checkBox("Check equipment", rules.isCheckEquipment(),
+		addRow(checkBox("Check gear", rules.isCheckEquipment(),
 			check -> ruleStore.update(tag, r -> r.setCheckEquipment(check))));
-		addRow(grid(view, 0, EQUIPMENT_COLUMNS, EQUIPMENT_ROWS, !rules.isCheckEquipment()));
+		JCheckBox carried = checkBox("Gear may be in inventory", rules.isGearInInventory(),
+			allow -> ruleStore.update(tag, r -> r.setGearInInventory(allow)));
+		carried.setToolTipText("Do not highlight gear which is carried instead of worn. Right-click a gear item to override this.");
+		carried.setEnabled(rules.isCheckEquipment());
+		addRow(carried);
 		addRow(checkBox("Check inventory", rules.isCheckInventory(),
 			check -> ruleStore.update(tag, r -> r.setCheckInventory(check))));
+		addRow(title("Gear"));
+		addRow(grid(view, 0, EQUIPMENT_COLUMNS, EQUIPMENT_ROWS, !rules.isCheckEquipment()));
+		addRow(title("Inventory"));
 		addRow(grid(view, INVENTORY_COLUMN, ROW_WIDTH - INVENTORY_COLUMN, ROWS, !rules.isCheckInventory()));
 		addRow(text("Right-click an item to change its rules."));
 	}
@@ -99,6 +108,19 @@ class DiffPanel extends PluginPanel {
 	private static JLabel text(String text) {
 		// wraps the text to the width of the panel
 		return new JLabel("<html><body style='width: 140px'>" + text + "</body></html>");
+	}
+
+	private static JPanel title(String text) {
+		JLabel label = new JLabel(text);
+		label.setFont(FontManager.getRunescapeBoldFont());
+		return centered(label);
+	}
+
+	/** Keeps a component at its own size in the middle of the panel. */
+	private static JPanel centered(JComponent component) {
+		JPanel wrapper = new JPanel(new GridBagLayout());
+		wrapper.add(component);
+		return wrapper;
 	}
 
 	private JCheckBox checkBox(String label, boolean selected, Consumer<Boolean> change) {
@@ -126,10 +148,7 @@ class DiffPanel extends PluginPanel {
 			}
 		}
 
-		// keep the grid at its own size instead of stretching it across the panel
-		JPanel wrapper = new JPanel(new BorderLayout());
-		wrapper.add(grid, BorderLayout.WEST);
-		return wrapper;
+		return centered(grid);
 	}
 
 	private SlotLabel slot(LayoutView view, int position, boolean unchecked) {
@@ -143,9 +162,21 @@ class DiffPanel extends PluginPanel {
 			marker += "*";
 			notes.add("any variation");
 		}
+		if (rule != null && rule.getDoseCompare() != null) {
+			marker += rule.getDoseCompare().getSymbol() + rule.getDoses();
+			notes.add("doses " + rule.getDoseCompare().getLabel() + " " + rule.getDoses());
+		}
 		if (rule != null && rule.getCompare() != null) {
 			marker += rule.getCompare().getSymbol();
 			notes.add("stack " + rule.getCompare().getLabel() + " " + rule.getQuantity());
+		}
+		if (rule != null && rule.isAnySlot() && LayoutSlots.isInventoryPosition(position)) {
+			marker += "\u2194";
+			notes.add("anywhere in inventory");
+		}
+		if (rule != null && rule.getCarried() != null && !LayoutSlots.isInventoryPosition(position)) {
+			marker += rule.getCarried() ? "\u2194" : "!";
+			notes.add(rule.getCarried() ? "may be in inventory" : "must be worn");
 		}
 		if (ignored) {
 			notes.add("ignored");
@@ -158,12 +189,13 @@ class DiffPanel extends PluginPanel {
 		}
 		// an empty slot is never highlighted, so it only needs a menu to undo an earlier ignore
 		if (item != null || ignored) {
-			label.setComponentPopupMenu(menu(view.getTag(), position, item, rule, ignored));
+			label.setComponentPopupMenu(menu(view, position, item, rule, ignored));
 		}
 		return label;
 	}
 
-	private JPopupMenu menu(String tag, int position, LayoutView.SlotItem item, ItemRule rule, boolean ignored) {
+	private JPopupMenu menu(LayoutView view, int position, LayoutView.SlotItem item, ItemRule rule, boolean ignored) {
+		String tag = view.getTag();
 		JPopupMenu menu = new JPopupMenu();
 
 		if (item != null) {
@@ -175,19 +207,46 @@ class DiffPanel extends PluginPanel {
 			});
 			menu.add(variations);
 
+			if (item.isDosed()) {
+				for (QuantityCompare compare : new QuantityCompare[]{QuantityCompare.AT_LEAST, QuantityCompare.AT_MOST}) {
+					String current = rule != null && rule.getDoseCompare() == compare ? " (" + rule.getDoses() + ")" : "";
+					JMenuItem option = new JMenuItem("Doses " + compare.getLabel() + current + "...");
+					option.addActionListener(e -> promptNumber(
+						"Highlight " + item.getName() + " unless the doses are " + compare.getLabel() + ":",
+						value -> ruleStore.updateItem(tag, itemId, r -> r.requireDoses(compare, value))));
+					menu.add(option);
+				}
+			}
+
+			if (LayoutSlots.isInventoryPosition(position)) {
+				JCheckBoxMenuItem anySlot = new JCheckBoxMenuItem("Anywhere in inventory", rule != null && rule.isAnySlot());
+				anySlot.addActionListener(e -> {
+					boolean value = anySlot.isSelected();
+					clientThread.invoke(() -> ruleStore.updateItem(tag, itemId, r -> r.setAnySlot(value)));
+				});
+				menu.add(anySlot);
+			} else {
+				JCheckBoxMenuItem carried = new JCheckBoxMenuItem("May be in inventory",
+					view.getRules().mayBeCarried(itemId));
+				carried.addActionListener(e -> {
+					boolean value = carried.isSelected();
+					clientThread.invoke(() -> ruleStore.setCarried(tag, itemId, value));
+				});
+				menu.add(carried);
+			}
+
 			for (QuantityCompare compare : QuantityCompare.values()) {
 				String current = rule != null && rule.getCompare() == compare ? " (" + rule.getQuantity() + ")" : "";
 				JMenuItem option = new JMenuItem("Stack " + compare.getLabel() + current + "...");
-				option.addActionListener(e -> promptQuantity(tag, item, compare));
+				option.addActionListener(e -> promptNumber(
+					"Highlight " + item.getName() + " unless the stack is " + compare.getLabel() + ":",
+					value -> ruleStore.updateItem(tag, itemId, r -> r.requireStack(compare, value))));
 				menu.add(option);
 			}
 
 			if (rule != null) {
 				JMenuItem clear = new JMenuItem("Clear item rule");
-				clear.addActionListener(e -> clientThread.invoke(() -> ruleStore.updateItem(tag, itemId, r -> {
-					r.setVariations(false);
-					r.setCompare(null);
-				})));
+				clear.addActionListener(e -> clientThread.invoke(() -> ruleStore.clearItem(tag, itemId)));
 				menu.add(clear);
 			}
 			menu.addSeparator();
@@ -202,26 +261,25 @@ class DiffPanel extends PluginPanel {
 		return menu;
 	}
 
-	private void promptQuantity(String tag, LayoutView.SlotItem item, QuantityCompare compare) {
-		String input = JOptionPane.showInputDialog(this,
-			"Highlight " + item.getName() + " unless the stack is " + compare.getLabel() + ":");
+	/**
+	 * @param save run on the client thread with the number entered
+	 */
+	private void promptNumber(String message, IntConsumer save) {
+		String input = JOptionPane.showInputDialog(this, message);
 		if (input == null) {
 			return;
 		}
 
-		long quantity;
+		long number;
 		try {
-			quantity = QuantityFormatter.parseQuantity(input.trim());
+			number = QuantityFormatter.parseQuantity(input.trim());
 		} catch (ParseException e) {
 			return;
 		}
 
-		if (quantity >= 0) {
-			int value = (int) Math.min(quantity, Integer.MAX_VALUE);
-			clientThread.invoke(() -> ruleStore.updateItem(tag, item.getItemId(), r -> {
-				r.setCompare(compare);
-				r.setQuantity(value);
-			}));
+		if (number >= 0) {
+			int value = (int) Math.min(number, Integer.MAX_VALUE);
+			clientThread.invoke(() -> save.accept(value));
 		}
 	}
 }

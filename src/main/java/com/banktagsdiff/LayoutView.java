@@ -21,5 +21,9 @@ class LayoutView {
 		/** Canonical item id. */
 		int itemId;
 		String name;
+
+		boolean isDosed() {
+			return Doses.of(name) != -1;
+		}
 	}
 }

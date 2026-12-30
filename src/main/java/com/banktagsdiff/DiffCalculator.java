@@ -1,14 +1,20 @@
 package com.banktagsdiff;
 
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Comparator;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 import java.util.function.IntUnaryOperator;
 import lombok.Builder;
+import lombok.Value;
 import net.runelite.api.Item;
 import net.runelite.api.gameval.ItemID;
 
 /**
- * Finds the layout positions whose item is not in the matching equipment or inventory slot.
+ * Finds the layout positions whose item is not in the matching equipment or inventory slot. Items which the rules allow
+ * to be elsewhere in the inventory are only highlighted if they are not there either.
  */
 @Builder
 class DiffCalculator {
@@ -20,7 +26,19 @@ class DiffCalculator {
 	private final IntUnaryOperator canonicalize;
 	/** Maps an item id to the id shared by all of its variations. */
 	private final IntUnaryOperator variation;
+	/** The doses in an item's name, or -1. */
+	private final IntUnaryOperator doses;
 	private final LayoutRules rules;
+
+	/** A layout item which any free inventory slot can satisfy. */
+	@Value
+	private static class Claim {
+		int position;
+		/** Canonical item id. */
+		int wanted;
+		/** The inventory slot matching the position, or -1 for gear. */
+		int home;
+	}
 
 	/**
 	 * @param equipment worn items, or null if nothing is worn
@@ -28,37 +46,105 @@ class DiffCalculator {
 	 */
 	Set<Integer> mismatches(Item[] equipment, Item[] inventory) {
 		Set<Integer> mismatches = new HashSet<>();
-
-		if (rules.isCheckEquipment()) {
-			Item[] worn = equipment == null ? NO_ITEMS : equipment;
-			for (GearSlot gearSlot : GearSlot.values()) {
-				check(gearSlot.getPosition(), worn, gearSlot.getSlot().getSlotIdx(), mismatches);
-			}
-		}
+		Item[] held = inventory == null ? NO_ITEMS : inventory;
+		// the claim each inventory slot counts for, -1 if free, or -2 if taken by its own layout slot
+		int[] owners = new int[LayoutSlots.INVENTORY_SIZE];
+		Arrays.fill(owners, -1);
+		List<Claim> claims = new ArrayList<>();
 
 		if (rules.isCheckInventory()) {
-			Item[] held = inventory == null ? NO_ITEMS : inventory;
-			for (int slot = 0; slot < LayoutSlots.INVENTORY_SIZE; ++slot) {
-				check(LayoutSlots.inventoryPosition(slot), held, slot, mismatches);
+			checkInventory(held, owners, claims, mismatches);
+		}
+		// gear claims after the inventory, so that an item the inventory layout needs is not counted as gear
+		if (rules.isCheckEquipment()) {
+			checkEquipment(equipment == null ? NO_ITEMS : equipment, claims, mismatches);
+		}
+
+		for (int index = 0; index < claims.size(); ++index) {
+			if (!claim(index, claims, held, owners, new boolean[owners.length])) {
+				mismatches.add(claims.get(index).getPosition());
 			}
 		}
 
 		return mismatches;
 	}
 
-	private void check(int position, Item[] items, int slot, Set<Integer> mismatches) {
-		int wanted = layout.applyAsInt(position);
-		if (wanted <= -1 || wanted == ItemID.BANK_FILLER || rules.getIgnoredPositions().contains(position)) {
-			return;
+	private void checkInventory(Item[] held, int[] owners, List<Claim> claims, Set<Integer> mismatches) {
+		for (int slot = 0; slot < LayoutSlots.INVENTORY_SIZE; ++slot) {
+			int position = LayoutSlots.inventoryPosition(slot);
+			int wanted = wantedAt(position);
+			if (wanted == -1) {
+				continue;
+			}
+
+			ItemRule rule = rules.getItems().get(wanted);
+			if (rule != null && rule.isAnySlot()) {
+				claims.add(new Claim(position, wanted, slot));
+			} else if (matches(wanted, held, slot)) {
+				owners[slot] = -2;
+			} else {
+				mismatches.add(position);
+			}
 		}
 
-		Item item = slot < items.length ? items[slot] : null;
-		if (item == null || item.getId() <= -1 || !matches(canonicalize.applyAsInt(wanted), item)) {
-			mismatches.add(position);
+		// items already in their own slot claim first, so that a shortage highlights the slots which are not filled
+		claims.sort(Comparator.comparing(claim -> !matches(claim.getWanted(), held, claim.getHome())));
+	}
+
+	private void checkEquipment(Item[] worn, List<Claim> claims, Set<Integer> mismatches) {
+		for (GearSlot gearSlot : GearSlot.values()) {
+			int position = gearSlot.getPosition();
+			int wanted = wantedAt(position);
+			if (wanted == -1 || matches(wanted, worn, gearSlot.getSlot().getSlotIdx())) {
+				continue;
+			}
+
+			if (rules.mayBeCarried(wanted)) {
+				claims.add(new Claim(position, wanted, -1));
+			} else {
+				mismatches.add(position);
+			}
 		}
 	}
 
-	private boolean matches(int wanted, Item item) {
+	/**
+	 * Finds an inventory item for a claim, so that each held item counts once. Earlier claims are moved to other items
+	 * where that makes room, as variation and dose rules let layout items accept overlapping sets.
+	 */
+	private boolean claim(int index, List<Claim> claims, Item[] held, int[] owners, boolean[] visited) {
+		Claim claim = claims.get(index);
+
+		// the matching slot is tried first, then the rest in order
+		for (int i = -1; i < owners.length; ++i) {
+			int slot = i == -1 ? claim.getHome() : i;
+			if (slot == -1 || visited[slot] || owners[slot] == -2 || !matches(claim.getWanted(), held, slot)) {
+				continue;
+			}
+
+			visited[slot] = true;
+			if (owners[slot] == -1 || claim(owners[slot], claims, held, owners, visited)) {
+				owners[slot] = index;
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/** @return the canonical id of the item to compare at a position, or -1 if there is nothing to compare */
+	private int wantedAt(int position) {
+		int wanted = layout.applyAsInt(position);
+		if (wanted <= -1 || wanted == ItemID.BANK_FILLER || rules.getIgnoredPositions().contains(position)) {
+			return -1;
+		}
+		return canonicalize.applyAsInt(wanted);
+	}
+
+	private boolean matches(int wanted, Item[] items, int slot) {
+		Item item = slot < items.length ? items[slot] : null;
+		if (item == null || item.getId() <= -1) {
+			return false;
+		}
+
 		int actual = canonicalize.applyAsInt(item.getId());
 		ItemRule rule = rules.getItems().get(wanted);
 
@@ -66,7 +152,15 @@ class DiffCalculator {
 			&& (rule == null || !rule.isVariations() || variation.applyAsInt(actual) != variation.applyAsInt(wanted))) {
 			return false;
 		}
+		if (rule == null) {
+			return true;
+		}
 
-		return rule == null || rule.getCompare() == null || rule.getCompare().test(item.getQuantity(), rule.getQuantity());
+		if (rule.getCompare() != null && !rule.getCompare().test(item.getQuantity(), rule.getQuantity())) {
+			return false;
+		}
+		// a variation without a number, such as uncharged jewellery, has no doses
+		return rule.getDoseCompare() == null
+			|| rule.getDoseCompare().test(Math.max(0, doses.applyAsInt(actual)), rule.getDoses());
 	}
 }

@@ -28,6 +28,7 @@ public class DiffCalculatorTest {
 			.layout(position -> layout.getOrDefault(position, -1))
 			.canonicalize(id -> id == NOTED_SWORD ? SWORD : id)
 			.variation(id -> id == GLORY_1 ? GLORY_4 : id)
+			.doses(id -> id == GLORY_4 ? 4 : id == GLORY_1 ? 1 : -1)
 			.rules(rules)
 			.build()
 			.mismatches(equipment, inventory);
@@ -116,6 +117,133 @@ public class DiffCalculatorTest {
 		assertEquals(below, mismatches(null, items(new Item(RUNE, 9))).isEmpty());
 		assertEquals(equal, mismatches(null, items(new Item(RUNE, 10))).isEmpty());
 		assertEquals(above, mismatches(null, items(new Item(RUNE, 11))).isEmpty());
+	}
+
+	@Test
+	public void doseComparisons() {
+		layout.put(4, GLORY_4);
+		ItemRule rule = new ItemRule();
+		rule.requireDoses(QuantityCompare.AT_LEAST, 2);
+		rules.getItems().put(GLORY_4, rule);
+		assertTrue(mismatches(null, items(new Item(GLORY_4, 1))).isEmpty());
+		assertEquals(positions(4), mismatches(null, items(new Item(GLORY_1, 1))));
+
+		rule.requireDoses(QuantityCompare.AT_MOST, 2);
+		assertEquals(positions(4), mismatches(null, items(new Item(GLORY_4, 1))));
+		assertTrue(mismatches(null, items(new Item(GLORY_1, 1))).isEmpty());
+
+		rule.setVariations(false);
+		assertTrue(rule.isDefault());
+	}
+
+	@Test
+	public void anywhereInInventory() {
+		layout.put(4, SWORD);
+		ItemRule rule = new ItemRule();
+		rule.setAnySlot(true);
+		rules.getItems().put(SWORD, rule);
+
+		assertTrue(mismatches(null, items(new Item(RUNE, 1), new Item(SWORD, 1))).isEmpty());
+		assertEquals(positions(4), mismatches(null, items(new Item(RUNE, 1))));
+		assertEquals(positions(4), mismatches(items(new Item(SWORD, 1)), null));
+	}
+
+	@Test
+	public void eachHeldItemCountsOnce() {
+		layout.put(4, SWORD);
+		layout.put(5, SWORD);
+		ItemRule rule = new ItemRule();
+		rule.setAnySlot(true);
+		rules.getItems().put(SWORD, rule);
+
+		assertEquals(positions(5), mismatches(null, items(new Item(SWORD, 1))));
+		assertEquals(positions(4), mismatches(null, items(new Item(-1, 0), new Item(SWORD, 1))));
+		assertTrue(mismatches(null, items(new Item(-1, 0), new Item(-1, 0), new Item(SWORD, 1), new Item(SWORD, 1)))
+			.isEmpty());
+	}
+
+	@Test
+	public void itemInItsOwnSlotIsNotCountedAgain() {
+		layout.put(4, GLORY_1);
+		layout.put(5, GLORY_4);
+		ItemRule anywhere = new ItemRule();
+		anywhere.setAnySlot(true);
+		anywhere.setVariations(true);
+		rules.getItems().put(GLORY_4, anywhere);
+
+		assertEquals(positions(5), mismatches(null, items(new Item(GLORY_1, 1))));
+	}
+
+	@Test
+	public void anywhereClaimsMoveToMakeRoom() {
+		layout.put(4, GLORY_4);
+		layout.put(5, GLORY_1);
+		ItemRule any = new ItemRule();
+		any.setAnySlot(true);
+		any.setVariations(true);
+		rules.getItems().put(GLORY_4, any);
+		ItemRule strict = new ItemRule();
+		strict.setAnySlot(true);
+		rules.getItems().put(GLORY_1, strict);
+
+		assertTrue(mismatches(null, items(new Item(GLORY_1, 1), new Item(GLORY_4, 1))).isEmpty());
+	}
+
+	@Test
+	public void gearMayBeCarried() {
+		layout.put(GearSlot.WEAPON.getPosition(), SWORD);
+		Item[] carried = items(new Item(RUNE, 1), new Item(SWORD, 1));
+		assertEquals(positions(16), mismatches(null, carried));
+
+		rules.setGearInInventory(true);
+		assertFalse(rules.isDefault());
+		assertTrue(mismatches(null, carried).isEmpty());
+		assertEquals(positions(16), mismatches(null, items(new Item(RUNE, 1))));
+
+		rules.setCheckInventory(false);
+		assertTrue(mismatches(null, carried).isEmpty());
+	}
+
+	@Test
+	public void carriedGearIsNotAlsoAnInventoryItem() {
+		layout.put(GearSlot.WEAPON.getPosition(), SWORD);
+		layout.put(4, SWORD);
+		rules.setGearInInventory(true);
+		assertEquals(positions(16), mismatches(null, items(new Item(SWORD, 1))));
+		assertTrue(mismatches(null, items(new Item(SWORD, 1), new Item(SWORD, 1))).isEmpty());
+
+		ItemRule rule = new ItemRule();
+		rule.setAnySlot(true);
+		rules.getItems().put(SWORD, rule);
+		assertEquals(positions(16), mismatches(null, items(new Item(-1, 0), new Item(SWORD, 1))));
+	}
+
+	@Test
+	public void itemRuleOverridesCarriedGear() {
+		layout.put(GearSlot.WEAPON.getPosition(), SWORD);
+		Item[] carried = items(new Item(SWORD, 1));
+		ItemRule rule = new ItemRule();
+		rules.getItems().put(SWORD, rule);
+
+		rule.setCarried(true);
+		assertFalse(rule.isDefault());
+		assertTrue(mismatches(null, carried).isEmpty());
+
+		rules.setGearInInventory(true);
+		rule.setCarried(false);
+		assertFalse(rule.isDefault());
+		assertEquals(positions(16), mismatches(null, carried));
+
+		rule.setCarried(null);
+		assertTrue(mismatches(null, carried).isEmpty());
+	}
+
+	@Test
+	public void dosesAreReadFromNames() {
+		assertEquals(4, Doses.of("Prayer potion(4)"));
+		assertEquals(8, Doses.of("Ring of dueling(8)"));
+		assertEquals(-1, Doses.of("Amulet of glory"));
+		assertEquals(-1, Doses.of("Berserker ring (i)"));
 	}
 
 	@Test

@@ -31,7 +31,7 @@ public interface BankTagsDiffConfig extends Config {
 
 	@ConfigItem(keyName = "outlineStyle", name = "Style", description = "Shape of the outline", section = OUTLINE_SECTION, position = 1)
 	default OutlineStyle outlineStyle() {
-		return OutlineStyle.BOX;
+		return OutlineStyle.ITEM_SILHOUETTE;
 	}
 
 	@Alpha
@@ -43,7 +43,7 @@ public interface BankTagsDiffConfig extends Config {
 	@Range(min = 1, max = 5)
 	@ConfigItem(keyName = "borderWidth", name = "Width", description = "Thickness of the outline", section = OUTLINE_SECTION, position = 3)
 	default int outlineWidth() {
-		return 2;
+		return 1;
 	}
 
 	@ConfigItem(keyName = "enableFill", name = "Enable fill", description = "Fill differing items", section = FILL_SECTION, position = 0)
@@ -64,6 +64,6 @@ public interface BankTagsDiffConfig extends Config {
 	@Range(max = 255)
 	@ConfigItem(keyName = "fillOpacity", name = "Opacity", description = "Opacity of the fill, from 0 (invisible) to 255 (solid)", section = FILL_SECTION, position = 3)
 	default int fillOpacity() {
-		return 65;
+		return 33;
 	}
 }

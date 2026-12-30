@@ -84,6 +84,21 @@ class RuleStore {
 		});
 	}
 
+	/** Choosing what the tag tab already does removes the item's override, so that it follows the tab again. */
+	void setCarried(String tag, int itemId, boolean carried) {
+		update(tag, rules -> {
+			ItemRule rule = rules.getItems().computeIfAbsent(itemId, id -> new ItemRule());
+			rule.setCarried(carried == rules.isGearInInventory() ? null : carried);
+			if (rule.isDefault()) {
+				rules.getItems().remove(itemId);
+			}
+		});
+	}
+
+	void clearItem(String tag, int itemId) {
+		update(tag, rules -> rules.getItems().remove(itemId));
+	}
+
 	void setIgnored(String tag, int position, boolean ignored) {
 		update(tag, rules -> {
 			if (ignored) {

@@ -200,6 +200,7 @@ public class BankTagsDiffPlugin extends Plugin {
 			.layout(layout::getItemAtPos)
 			.canonicalize(itemManager::canonicalize)
 			.variation(ItemVariationMapping::map)
+			.doses(itemId -> Doses.of(itemManager.getItemComposition(itemId).getName()))
 			.rules(rules)
 			.build()
 			.mismatches(items(InventoryID.WORN), items(InventoryID.INV));
