@@ -21,9 +21,6 @@ class DiffCalculator {
 	/** Maps an item id to the id shared by all of its variations. */
 	private final IntUnaryOperator variation;
 	private final LayoutRules rules;
-	private final Set<GearSlot> ignoredGearSlots;
-	private final boolean checkEquipment;
-	private final boolean checkInventory;
 
 	/**
 	 * @param equipment worn items, or null if nothing is worn
@@ -32,16 +29,14 @@ class DiffCalculator {
 	Set<Integer> mismatches(Item[] equipment, Item[] inventory) {
 		Set<Integer> mismatches = new HashSet<>();
 
-		if (checkEquipment) {
+		if (rules.isCheckEquipment()) {
 			Item[] worn = equipment == null ? NO_ITEMS : equipment;
 			for (GearSlot gearSlot : GearSlot.values()) {
-				if (!ignoredGearSlots.contains(gearSlot)) {
-					check(gearSlot.getPosition(), worn, gearSlot.getSlot().getSlotIdx(), mismatches);
-				}
+				check(gearSlot.getPosition(), worn, gearSlot.getSlot().getSlotIdx(), mismatches);
 			}
 		}
 
-		if (checkInventory) {
+		if (rules.isCheckInventory()) {
 			Item[] held = inventory == null ? NO_ITEMS : inventory;
 			for (int slot = 0; slot < LayoutSlots.INVENTORY_SIZE; ++slot) {
 				check(LayoutSlots.inventoryPosition(slot), held, slot, mismatches);

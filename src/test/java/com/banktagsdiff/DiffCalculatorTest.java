@@ -1,5 +1,6 @@
 package com.banktagsdiff;
 
+import com.google.gson.Gson;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
@@ -21,9 +22,6 @@ public class DiffCalculatorTest {
 
 	private final Map<Integer, Integer> layout = new HashMap<>();
 	private final LayoutRules rules = new LayoutRules();
-	private Set<GearSlot> ignoredGearSlots = Collections.emptySet();
-	private boolean checkEquipment = true;
-	private boolean checkInventory = true;
 
 	private Set<Integer> mismatches(Item[] equipment, Item[] inventory) {
 		return DiffCalculator.builder()
@@ -31,9 +29,6 @@ public class DiffCalculatorTest {
 			.canonicalize(id -> id == NOTED_SWORD ? SWORD : id)
 			.variation(id -> id == GLORY_1 ? GLORY_4 : id)
 			.rules(rules)
-			.ignoredGearSlots(ignoredGearSlots)
-			.checkEquipment(checkEquipment)
-			.checkInventory(checkInventory)
 			.build()
 			.mismatches(equipment, inventory);
 	}
@@ -124,22 +119,27 @@ public class DiffCalculatorTest {
 	}
 
 	@Test
-	public void ignoredAndDisabledSlots() {
+	public void ignoredAndUncheckedSlots() {
 		layout.put(4, SWORD);
 		layout.put(GearSlot.HEAD.getPosition(), SWORD);
 
 		rules.getIgnoredPositions().add(4);
 		assertEquals(positions(1), mismatches(null, null));
 
-		ignoredGearSlots = Collections.singleton(GearSlot.HEAD);
-		assertTrue(mismatches(null, null).isEmpty());
-
 		rules.getIgnoredPositions().clear();
-		ignoredGearSlots = Collections.emptySet();
-		checkEquipment = false;
+		rules.setCheckEquipment(false);
 		assertEquals(positions(4), mismatches(null, null));
-		checkEquipment = true;
-		checkInventory = false;
+		rules.setCheckEquipment(true);
+		rules.setCheckInventory(false);
 		assertEquals(positions(1), mismatches(null, null));
+	}
+
+	@Test
+	public void savedRulesWithoutSectionSettingsCheckBoth() {
+		LayoutRules saved = new Gson().fromJson("{\"ignoredPositions\":[4]}", LayoutRules.class);
+		assertTrue(saved.isCheckEquipment());
+		assertTrue(saved.isCheckInventory());
+		assertFalse(saved.isDefault());
+		assertTrue(new LayoutRules().isDefault());
 	}
 }

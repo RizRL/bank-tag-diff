@@ -4,6 +4,7 @@ import com.google.gson.Gson;
 import com.google.gson.JsonParseException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
 import javax.inject.Inject;
 import javax.inject.Singleton;
 import lombok.extern.slf4j.Slf4j;
@@ -11,7 +12,7 @@ import net.runelite.client.config.ConfigManager;
 import net.runelite.client.util.Text;
 
 /**
- * Persists which tag tabs are highlighted, and the rules of each.
+ * Persists which tag tabs are highlighted, and the settings of each.
  */
 @Slf4j
 @Singleton
@@ -58,12 +59,35 @@ class RuleStore {
 		return new LayoutRules();
 	}
 
-	void save(String tag, LayoutRules rules) {
-		if (rules.isEmpty()) {
+	/** Loads the settings of a tag tab, applies a change to them and saves them. */
+	void update(String tag, Consumer<LayoutRules> change) {
+		LayoutRules rules = load(tag);
+		change.accept(rules);
+		if (rules.isDefault()) {
 			configManager.unsetConfiguration(BankTagsDiffConfig.GROUP, key(tag));
 		} else {
 			configManager.setConfiguration(BankTagsDiffConfig.GROUP, key(tag), gson.toJson(rules));
 		}
+	}
+
+	void updateItem(String tag, int itemId, Consumer<ItemRule> change) {
+		update(tag, rules -> {
+			ItemRule rule = rules.getItems().computeIfAbsent(itemId, id -> new ItemRule());
+			change.accept(rule);
+			if (rule.isDefault()) {
+				rules.getItems().remove(itemId);
+			}
+		});
+	}
+
+	void setIgnored(String tag, int position, boolean ignored) {
+		update(tag, rules -> {
+			if (ignored) {
+				rules.getIgnoredPositions().add(position);
+			} else {
+				rules.getIgnoredPositions().remove(position);
+			}
+		});
 	}
 
 	private static String key(String tag) {

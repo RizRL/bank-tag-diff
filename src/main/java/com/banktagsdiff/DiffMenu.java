@@ -92,7 +92,7 @@ class DiffMenu {
 			.createSubMenu();
 
 		addOption(menu, "Match variations: " + (rule.isVariations() ? "on" : "off"),
-			() -> update(tag, itemId, r -> r.setVariations(!r.isVariations())));
+			() -> ruleStore.updateItem(tag, itemId, r -> r.setVariations(!r.isVariations())));
 
 		for (QuantityCompare compare : QuantityCompare.values()) {
 			String current = rule.getCompare() == compare ? " (" + rule.getQuantity() + ")" : "";
@@ -101,19 +101,14 @@ class DiffMenu {
 		}
 
 		if (!rule.isDefault()) {
-			addOption(menu, "Clear item rule", () -> update(tag, itemId, r -> {
+			addOption(menu, "Clear item rule", () -> ruleStore.updateItem(tag, itemId, r -> {
 				r.setVariations(false);
 				r.setCompare(null);
 			}));
 		}
 
-		addOption(menu, ignored ? "Stop ignoring slot" : "Ignore slot", () -> {
-			LayoutRules latest = ruleStore.load(tag);
-			if (!latest.getIgnoredPositions().remove(position)) {
-				latest.getIgnoredPositions().add(position);
-			}
-			ruleStore.save(tag, latest);
-		});
+		addOption(menu, ignored ? "Stop ignoring slot" : "Ignore slot",
+			() -> ruleStore.setIgnored(tag, position, !ignored));
 	}
 
 	private static void addOption(Menu menu, String option, Runnable action) {
@@ -122,16 +117,6 @@ class DiffMenu {
 			.setOption(option)
 			.setType(MenuAction.RUNELITE)
 			.onClick(e -> action.run());
-	}
-
-	private void update(String tag, int itemId, Consumer<ItemRule> change) {
-		LayoutRules rules = ruleStore.load(tag);
-		ItemRule rule = rules.getItems().computeIfAbsent(itemId, id -> new ItemRule());
-		change.accept(rule);
-		if (rule.isDefault()) {
-			rules.getItems().remove(itemId);
-		}
-		ruleStore.save(tag, rules);
 	}
 
 	private void promptQuantity(String tag, int itemId, QuantityCompare compare) {
@@ -150,7 +135,7 @@ class DiffMenu {
 			return;
 		}
 
-		update(tag, itemId, rule -> {
+		ruleStore.updateItem(tag, itemId, rule -> {
 			rule.setCompare(compare);
 			rule.setQuantity((int) Math.min(quantity, Integer.MAX_VALUE));
 		});
