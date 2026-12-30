@@ -11,7 +11,6 @@ import lombok.Value;
 class LayoutView {
 	String tag;
 	boolean hasLayout;
-	boolean enabled;
 	LayoutRules rules;
 	/** The layout items in equipment and inventory positions, keyed by position. */
 	Map<Integer, SlotItem> items;

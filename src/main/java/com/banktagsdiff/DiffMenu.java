@@ -82,7 +82,7 @@ class DiffMenu {
 	}
 
 	private void addItemMenu(String tag, int position, int itemId, String target) {
-		LayoutRules rules = ruleStore.load(tag);
+		LayoutRules rules = ruleStore.get(tag);
 		ItemRule rule = rules.getItems().getOrDefault(itemId, new ItemRule());
 		boolean ignored = rules.getIgnoredPositions().contains(position);
 

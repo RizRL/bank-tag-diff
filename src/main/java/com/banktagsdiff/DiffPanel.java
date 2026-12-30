@@ -76,9 +76,9 @@ class DiffPanel extends PluginPanel {
 			return;
 		}
 
-		addRow(checkBox("Enable diff highlight", view.isEnabled(),
+		addRow(checkBox("Enable diff highlight", view.getRules().isEnabled(),
 			enabled -> ruleStore.setEnabled(tag, enabled)));
-		if (!view.isEnabled()) {
+		if (!view.getRules().isEnabled()) {
 			return;
 		}
 

@@ -263,6 +263,28 @@ public class DiffCalculatorTest {
 	}
 
 	@Test
+	public void pruneDropsSettingsOfEmptiedSlotsAndRemovedItems() {
+		rules.getIgnoredPositions().add(4);
+		rules.getIgnoredPositions().add(5);
+		rules.getItems().put(SWORD, new ItemRule());
+		rules.getItems().put(RUNE, new ItemRule());
+
+		assertTrue(rules.prune(new int[]{-1, -1, -1, -1, NOTED_SWORD, ItemID.BANK_FILLER},
+			id -> id == NOTED_SWORD ? SWORD : id));
+		assertEquals(positions(4), rules.getIgnoredPositions());
+		assertEquals(positions(SWORD), rules.getItems().keySet());
+		assertFalse(rules.prune(new int[]{-1, -1, -1, -1, SWORD}, id -> id));
+	}
+
+	@Test
+	public void pruneLeavesSettingsAloneWhileTheLayoutHasNoItems() {
+		rules.getIgnoredPositions().add(4);
+		assertFalse(rules.prune(new int[0], id -> id));
+		assertFalse(rules.prune(new int[]{-1, -1}, id -> id));
+		assertEquals(positions(4), rules.getIgnoredPositions());
+	}
+
+	@Test
 	public void savedRulesWithoutSectionSettingsCheckBoth() {
 		LayoutRules saved = new Gson().fromJson("{\"ignoredPositions\":[4]}", LayoutRules.class);
 		assertTrue(saved.isCheckEquipment());

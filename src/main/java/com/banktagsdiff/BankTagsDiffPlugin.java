@@ -41,6 +41,7 @@ import net.runelite.client.plugins.banktags.tabs.Layout;
 import net.runelite.client.ui.ClientToolbar;
 import net.runelite.client.ui.NavigationButton;
 import net.runelite.client.ui.overlay.OverlayManager;
+import net.runelite.client.util.Text;
 
 @PluginDescriptor(
 	name = "Bank Tag Diff",
@@ -60,6 +61,9 @@ public class BankTagsDiffPlugin extends Plugin {
 
 	@Inject
 	private ItemManager itemManager;
+
+	@Inject
+	private ConfigManager configManager;
 
 	@Inject
 	private OverlayManager overlayManager;
@@ -101,9 +105,12 @@ public class BankTagsDiffPlugin extends Plugin {
 			.build();
 		updateNavigation();
 		overlayManager.add(overlay);
-		// a new panel shows no tag tab
-		clientThread.invoke(() -> view = null);
-		clientThread.invokeLater(this::recompute);
+		clientThread.invoke(() -> {
+			// a new panel shows no tag tab
+			view = null;
+			ruleStore.loadProfile();
+			recompute();
+		});
 	}
 
 	@Override
@@ -132,8 +139,14 @@ public class BankTagsDiffPlugin extends Plugin {
 
 	@Subscribe
 	public void onConfigChanged(ConfigChanged event) {
-		if (BankTagsDiffConfig.GROUP.equals(event.getGroup()) || BankTagsPlugin.CONFIG_GROUP.equals(event.getGroup())) {
-			clientThread.invoke(this::recompute);
+		boolean bankTags = BankTagsPlugin.CONFIG_GROUP.equals(event.getGroup());
+		// a profile switch also changes the tab list, but must not move or delete any settings
+		if (bankTags && BankTagsPlugin.TAG_TABS_CONFIG.equals(event.getKey()) && ruleStore.isCurrentProfile()) {
+			clientThread.invoke(() -> ruleStore.onTabsChanged(event.getOldValue(), event.getNewValue()));
+		}
+		if (bankTags || BankTagsDiffConfig.GROUP.equals(event.getGroup())) {
+			// later, so that Bank Tags has finished making its changes
+			clientThread.invokeLater(this::recompute);
 			SwingUtilities.invokeLater(this::updateNavigation);
 		}
 	}
@@ -148,7 +161,10 @@ public class BankTagsDiffPlugin extends Plugin {
 
 	@Subscribe
 	public void onProfileChanged(ProfileChanged event) {
-		clientThread.invoke(this::recompute);
+		clientThread.invoke(() -> {
+			ruleStore.loadProfile();
+			recompute();
+		});
 		SwingUtilities.invokeLater(this::updateNavigation);
 	}
 
@@ -187,11 +203,11 @@ public class BankTagsDiffPlugin extends Plugin {
 		}
 
 		Layout layout = bankTagsService.getActiveLayout();
-		boolean enabled = ruleStore.isEnabled(tag);
-		LayoutRules rules = ruleStore.load(tag);
-		updatePanel(new LayoutView(tag, layout != null, enabled, rules, slotItems(layout)));
+		pruneRules(tag);
+		LayoutRules rules = ruleStore.get(tag);
+		updatePanel(new LayoutView(tag, layout != null, rules, slotItems(layout)));
 
-		if (layout == null || !enabled) {
+		if (layout == null || !rules.isEnabled()) {
 			mismatches = Collections.emptySet();
 			return;
 		}
@@ -204,6 +220,19 @@ public class BankTagsDiffPlugin extends Plugin {
 			.rules(rules)
 			.build()
 			.mismatches(items(InventoryID.WORN), items(InventoryID.INV));
+	}
+
+	/**
+	 * Matches the settings to the layout as saved by Bank Tags, rather than to the open layout, which may be an auto
+	 * layout the player has yet to keep.
+	 */
+	private void pruneRules(String tag) {
+		String saved = configManager.getConfiguration(BankTagsPlugin.CONFIG_GROUP,
+			BankTagsPlugin.TAG_LAYOUT_PREFIX + Text.standardize(tag));
+		if (saved != null) {
+			int[] layout = Text.fromCSV(saved).stream().mapToInt(Integer::parseInt).toArray();
+			ruleStore.prune(tag, layout, itemManager::canonicalize);
+		}
 	}
 
 	private Map<Integer, LayoutView.SlotItem> slotItems(Layout layout) {

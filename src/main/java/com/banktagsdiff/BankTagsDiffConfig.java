@@ -11,7 +11,6 @@ import net.runelite.client.config.Range;
 @ConfigGroup(BankTagsDiffConfig.GROUP)
 public interface BankTagsDiffConfig extends Config {
 	String GROUP = "banktagsdiff";
-	String ENABLED_TABS = "enabledTabs";
 
 	@ConfigSection(name = "Outline", description = "The line drawn around a differing item", position = 1)
 	String OUTLINE_SECTION = "outline";

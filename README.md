@@ -58,8 +58,21 @@ Right-click an item in the side panel, or in a highlighted layout in the bank un
 Section checks, **Gear may be in inventory** and ignored slots are saved per tag tab. With that option on, an
 inventory item counts for either an inventory slot or a gear slot, not both. Item rules apply to every copy of the item in that tag tab. Noted items count as the unnoted item.
 
+## Saved settings
+
+Everything is kept in the RuneLite config, with one JSON value for the settings of each layout. Each RuneLite profile
+has its own settings.
+
+To use them on another computer, log in to a RuneLite account on both, turn on sync for the profile in the profiles
+panel, and install the plugin on both. Bank Tags' tabs and layouts sync along with them.
+
+- Renaming a tag tab keeps its settings. Deleting the tab deletes them, as does merging the tab into another one.
+- Removing an item from a layout drops that item's rule, and emptying a slot stops it being ignored. Moving an item
+  keeps its rule.
+- Turning a tag tab's layout off keeps the settings for when it is turned on again.
+
 ## Limitations
 
 - Only equipment and inventory are compared, not the rune pouch or quiver.
 - Empty layout slots are never highlighted.
-- Renaming a tag tab loses its highlight setting, section checks and rules.
+- A tag tab renamed or deleted while this plugin is off does not take its settings with it.
