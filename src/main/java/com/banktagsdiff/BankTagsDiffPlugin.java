@@ -84,7 +84,9 @@ public class BankTagsDiffPlugin extends Plugin {
 	private Set<Integer> mismatches = Collections.emptySet();
 
 	private DiffPanel panel;
+	/** Null while the plugin is stopped. Only used on the Swing thread, like the flag below. */
 	private NavigationButton navigationButton;
+	private boolean navigationShown;
 	/** The view last given to the panel. Only used on the client thread. */
 	private LayoutView view;
 
@@ -97,7 +99,7 @@ public class BankTagsDiffPlugin extends Plugin {
 			.priority(8)
 			.panel(panel)
 			.build();
-		clientToolbar.addNavigation(navigationButton);
+		updateNavigation();
 		overlayManager.add(overlay);
 		// a new panel shows no tag tab
 		clientThread.invoke(() -> view = null);
@@ -108,6 +110,8 @@ public class BankTagsDiffPlugin extends Plugin {
 	protected void shutDown() {
 		overlayManager.remove(overlay);
 		clientToolbar.removeNavigation(navigationButton);
+		navigationButton = null;
+		navigationShown = false;
 		mismatches = Collections.emptySet();
 	}
 
@@ -130,6 +134,7 @@ public class BankTagsDiffPlugin extends Plugin {
 	public void onConfigChanged(ConfigChanged event) {
 		if (BankTagsDiffConfig.GROUP.equals(event.getGroup()) || BankTagsPlugin.CONFIG_GROUP.equals(event.getGroup())) {
 			clientThread.invoke(this::recompute);
+			SwingUtilities.invokeLater(this::updateNavigation);
 		}
 	}
 
@@ -144,6 +149,7 @@ public class BankTagsDiffPlugin extends Plugin {
 	@Subscribe
 	public void onProfileChanged(ProfileChanged event) {
 		clientThread.invoke(this::recompute);
+		SwingUtilities.invokeLater(this::updateNavigation);
 	}
 
 	@Subscribe
@@ -154,6 +160,20 @@ public class BankTagsDiffPlugin extends Plugin {
 	@Subscribe
 	public void onMenuOpened(MenuOpened event) {
 		diffMenu.onMenuOpened(event);
+	}
+
+	/** Adds or removes the side panel button to match the config. */
+	private void updateNavigation() {
+		if (navigationButton == null || config.showSidePanel() == navigationShown) {
+			return;
+		}
+
+		navigationShown = !navigationShown;
+		if (navigationShown) {
+			clientToolbar.addNavigation(navigationButton);
+		} else {
+			clientToolbar.removeNavigation(navigationButton);
+		}
 	}
 
 	/** Updates the highlights and the side panel to match the open tag tab. */

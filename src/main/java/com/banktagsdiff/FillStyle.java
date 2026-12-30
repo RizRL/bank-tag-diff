@@ -3,10 +3,10 @@ package com.banktagsdiff;
 import lombok.RequiredArgsConstructor;
 
 @RequiredArgsConstructor
-public enum HighlightStyle {
-	OUTLINE("Item outline"),
+public enum FillStyle {
 	BOX("Box"),
-	FILL("Fill");
+	BACKGROUND("Background Only"),
+	ITEM_SILHOUETTE("Item Silhouette");
 
 	private final String label;
 

@@ -25,6 +25,20 @@ to edit its rules.
 A slot shows `*` when any variation is accepted, and `\u2265`, `\u2264` or `=` when the stack size is checked.
 Ignored slots are dimmed and struck through.
 
+The side panel button can be hidden with **Show side panel button** in the plugin config. Highlighting and item rules
+are still available from the right-click menus, but the equipment and inventory checks can only be changed in the panel.
+
+## Highlight appearance
+
+The outline and fill are turned on and styled separately in the plugin config, each with its own color.
+
+| Setting | Options |
+| --- | --- |
+| Outline style | Box, Corner Brackets, Item Silhouette |
+| Outline width | 1 to 5 |
+| Fill style | Box, Background Only, Item Silhouette |
+| Fill opacity | 0 to 255 |
+
 ## Item rules
 
 Right-click an item in the side panel, or in a highlighted layout in the bank under **Diff check**, to:

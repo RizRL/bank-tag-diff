@@ -13,28 +13,57 @@ public interface BankTagsDiffConfig extends Config {
 	String GROUP = "banktagsdiff";
 	String ENABLED_TABS = "enabledTabs";
 
-	@ConfigSection(name = "Highlight", description = "How differences are drawn", position = 1)
-	String HIGHLIGHT_SECTION = "highlight";
+	@ConfigSection(name = "Outline", description = "The line drawn around a differing item", position = 1)
+	String OUTLINE_SECTION = "outline";
 
-	@ConfigItem(keyName = ENABLED_TABS, name = "Highlighted tag tabs", description = "Comma separated names of tag tabs to highlight. The side panel, or right-clicking a tag tab with a layout, also toggles this. The layout must have equipment on the left and inventory on the right.", position = 0)
-	default String enabledTabs() {
-		return "";
+	@ConfigSection(name = "Fill", description = "The color drawn over or behind a differing item", position = 2)
+	String FILL_SECTION = "fill";
+
+	@ConfigItem(keyName = "showSidePanel", name = "Show side panel button", description = "Adds the Bank Tag Diff button to the sidebar. Without it, the equipment and inventory checks cannot be changed.", position = 0)
+	default boolean showSidePanel() {
+		return true;
 	}
 
-	@ConfigItem(keyName = "highlightStyle", name = "Style", description = "How to highlight a differing item", section = HIGHLIGHT_SECTION, position = 0)
-	default HighlightStyle highlightStyle() {
-		return HighlightStyle.BOX;
+	@ConfigItem(keyName = "enableOutline", name = "Enable outline", description = "Outline differing items", section = OUTLINE_SECTION, position = 0)
+	default boolean enableOutline() {
+		return true;
+	}
+
+	@ConfigItem(keyName = "outlineStyle", name = "Style", description = "Shape of the outline", section = OUTLINE_SECTION, position = 1)
+	default OutlineStyle outlineStyle() {
+		return OutlineStyle.BOX;
 	}
 
 	@Alpha
-	@ConfigItem(keyName = "highlightColor", name = "Color", description = "Color of the highlight", section = HIGHLIGHT_SECTION, position = 1)
-	default Color highlightColor() {
+	@ConfigItem(keyName = "highlightColor", name = "Color", description = "Color of the outline", section = OUTLINE_SECTION, position = 2)
+	default Color outlineColor() {
 		return new Color(255, 0, 0, 160);
 	}
 
-	@Range(min = 1, max = 8)
-	@ConfigItem(keyName = "borderWidth", name = "Box width", description = "Line width of the box style", section = HIGHLIGHT_SECTION, position = 2)
-	default int borderWidth() {
+	@Range(min = 1, max = 5)
+	@ConfigItem(keyName = "borderWidth", name = "Width", description = "Thickness of the outline", section = OUTLINE_SECTION, position = 3)
+	default int outlineWidth() {
 		return 2;
+	}
+
+	@ConfigItem(keyName = "enableFill", name = "Enable fill", description = "Fill differing items", section = FILL_SECTION, position = 0)
+	default boolean enableFill() {
+		return false;
+	}
+
+	@ConfigItem(keyName = "fillStyle", name = "Style", description = "Which part of the slot is filled", section = FILL_SECTION, position = 1)
+	default FillStyle fillStyle() {
+		return FillStyle.ITEM_SILHOUETTE;
+	}
+
+	@ConfigItem(keyName = "fillColor", name = "Color", description = "Color of the fill", section = FILL_SECTION, position = 2)
+	default Color fillColor() {
+		return Color.RED;
+	}
+
+	@Range(max = 255)
+	@ConfigItem(keyName = "fillOpacity", name = "Opacity", description = "Opacity of the fill, from 0 (invisible) to 255 (solid)", section = FILL_SECTION, position = 3)
+	default int fillOpacity() {
+		return 65;
 	}
 }

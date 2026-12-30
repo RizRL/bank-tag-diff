@@ -3,6 +3,7 @@ package com.banktagsdiff;
 import com.google.gson.Gson;
 import com.google.gson.JsonParseException;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.function.Consumer;
 import javax.inject.Inject;
@@ -23,25 +24,28 @@ class RuleStore {
 	private ConfigManager configManager;
 
 	@Inject
-	private BankTagsDiffConfig config;
-
-	@Inject
 	private Gson gson;
 
 	boolean isEnabled(String tag) {
 		String name = Text.standardize(tag);
-		return Text.fromCSV(config.enabledTabs()).stream()
+		return enabledTabs().stream()
 			.anyMatch(enabled -> Text.standardize(enabled).equals(name));
 	}
 
 	void setEnabled(String tag, boolean enabled) {
 		String name = Text.standardize(tag);
-		List<String> tabs = new ArrayList<>(Text.fromCSV(config.enabledTabs()));
+		List<String> tabs = new ArrayList<>(enabledTabs());
 		tabs.removeIf(tab -> Text.standardize(tab).equals(name));
 		if (enabled) {
 			tabs.add(name);
 		}
 		configManager.setConfiguration(BankTagsDiffConfig.GROUP, BankTagsDiffConfig.ENABLED_TABS, Text.toCSV(tabs));
+	}
+
+	/** Not a config item, as it is edited from the side panel and menus. */
+	private List<String> enabledTabs() {
+		String csv = configManager.getConfiguration(BankTagsDiffConfig.GROUP, BankTagsDiffConfig.ENABLED_TABS);
+		return csv == null ? Collections.emptyList() : Text.fromCSV(csv);
 	}
 
 	LayoutRules load(String tag) {
