@@ -1,5 +1,12 @@
-package com.banktagsdiff;
+package com.banktagdiff;
 
+import com.banktagdiff.DiffCalculator;
+import com.banktagdiff.Doses;
+import com.banktagdiff.GearSlot;
+import com.banktagdiff.ItemRule;
+import com.banktagdiff.LayoutRules;
+import com.banktagdiff.LayoutSlots;
+import com.banktagdiff.QuantityCompare;
 import com.google.gson.Gson;
 import java.util.Collections;
 import java.util.HashMap;
@@ -25,13 +32,13 @@ public class DiffCalculatorTest {
 
 	private Set<Integer> mismatches(Item[] equipment, Item[] inventory) {
 		return DiffCalculator.builder()
-			.layout(position -> layout.getOrDefault(position, -1))
-			.canonicalize(id -> id == NOTED_SWORD ? SWORD : id)
-			.variation(id -> id == GLORY_1 ? GLORY_4 : id)
-			.doses(id -> id == GLORY_4 ? 4 : id == GLORY_1 ? 1 : -1)
-			.rules(rules)
-			.build()
-			.mismatches(equipment, inventory);
+				.layout(position -> layout.getOrDefault(position, -1))
+				.canonicalize(id -> id == NOTED_SWORD ? SWORD : id)
+				.variation(id -> id == GLORY_1 ? GLORY_4 : id)
+				.doses(id -> id == GLORY_4 ? 4 : id == GLORY_1 ? 1 : -1)
+				.rules(rules)
+				.build()
+				.mismatches(equipment, inventory);
 	}
 
 	private static Item[] items(Item... items) {
@@ -159,7 +166,7 @@ public class DiffCalculatorTest {
 		assertEquals(positions(5), mismatches(null, items(new Item(SWORD, 1))));
 		assertEquals(positions(4), mismatches(null, items(new Item(-1, 0), new Item(SWORD, 1))));
 		assertTrue(mismatches(null, items(new Item(-1, 0), new Item(-1, 0), new Item(SWORD, 1), new Item(SWORD, 1)))
-			.isEmpty());
+				.isEmpty());
 	}
 
 	@Test
@@ -269,18 +276,18 @@ public class DiffCalculatorTest {
 		rules.getItems().put(SWORD, new ItemRule());
 		rules.getItems().put(RUNE, new ItemRule());
 
-		assertTrue(rules.prune(new int[]{-1, -1, -1, -1, NOTED_SWORD, ItemID.BANK_FILLER},
-			id -> id == NOTED_SWORD ? SWORD : id));
+		assertTrue(rules.prune(new int[] { -1, -1, -1, -1, NOTED_SWORD, ItemID.BANK_FILLER },
+				id -> id == NOTED_SWORD ? SWORD : id));
 		assertEquals(positions(4), rules.getIgnoredPositions());
 		assertEquals(positions(SWORD), rules.getItems().keySet());
-		assertFalse(rules.prune(new int[]{-1, -1, -1, -1, SWORD}, id -> id));
+		assertFalse(rules.prune(new int[] { -1, -1, -1, -1, SWORD }, id -> id));
 	}
 
 	@Test
 	public void pruneLeavesSettingsAloneWhileTheLayoutHasNoItems() {
 		rules.getIgnoredPositions().add(4);
 		assertFalse(rules.prune(new int[0], id -> id));
-		assertFalse(rules.prune(new int[]{-1, -1}, id -> id));
+		assertFalse(rules.prune(new int[] { -1, -1 }, id -> id));
 		assertEquals(positions(4), rules.getIgnoredPositions());
 	}
 

@@ -1,4 +1,4 @@
-package com.banktagsdiff;
+package com.banktagdiff;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -13,8 +13,10 @@ import net.runelite.api.Item;
 import net.runelite.api.gameval.ItemID;
 
 /**
- * Finds the layout positions whose item is not in the matching equipment or inventory slot. Items which the rules allow
- * to be elsewhere in the inventory are only highlighted if they are not there either.
+ * Finds the layout positions whose item is not in the matching equipment or
+ * inventory slot. Items which the rules allow
+ * to be elsewhere in the inventory are only highlighted if they are not there
+ * either.
  */
 @Builder
 class DiffCalculator {
@@ -47,7 +49,8 @@ class DiffCalculator {
 	Set<Integer> mismatches(Item[] equipment, Item[] inventory) {
 		Set<Integer> mismatches = new HashSet<>();
 		Item[] held = inventory == null ? NO_ITEMS : inventory;
-		// the claim each inventory slot counts for, -1 if free, or -2 if taken by its own layout slot
+		// the claim each inventory slot counts for, -1 if free, or -2 if taken by its
+		// own layout slot
 		int[] owners = new int[LayoutSlots.INVENTORY_SIZE];
 		Arrays.fill(owners, -1);
 		List<Claim> claims = new ArrayList<>();
@@ -55,7 +58,8 @@ class DiffCalculator {
 		if (rules.isCheckInventory()) {
 			checkInventory(held, owners, claims, mismatches);
 		}
-		// gear claims after the inventory, so that an item the inventory layout needs is not counted as gear
+		// gear claims after the inventory, so that an item the inventory layout needs
+		// is not counted as gear
 		if (rules.isCheckEquipment()) {
 			checkEquipment(equipment == null ? NO_ITEMS : equipment, claims, mismatches);
 		}
@@ -87,7 +91,8 @@ class DiffCalculator {
 			}
 		}
 
-		// items already in their own slot claim first, so that a shortage highlights the slots which are not filled
+		// items already in their own slot claim first, so that a shortage highlights
+		// the slots which are not filled
 		claims.sort(Comparator.comparing(claim -> !matches(claim.getWanted(), held, claim.getHome())));
 	}
 
@@ -108,8 +113,10 @@ class DiffCalculator {
 	}
 
 	/**
-	 * Finds an inventory item for a claim, so that each held item counts once. Earlier claims are moved to other items
-	 * where that makes room, as variation and dose rules let layout items accept overlapping sets.
+	 * Finds an inventory item for a claim, so that each held item counts once.
+	 * Earlier claims are moved to other items
+	 * where that makes room, as variation and dose rules let layout items accept
+	 * overlapping sets.
 	 */
 	private boolean claim(int index, List<Claim> claims, Item[] held, int[] owners, boolean[] visited) {
 		Claim claim = claims.get(index);
@@ -130,7 +137,10 @@ class DiffCalculator {
 		return false;
 	}
 
-	/** @return the canonical id of the item to compare at a position, or -1 if there is nothing to compare */
+	/**
+	 * @return the canonical id of the item to compare at a position, or -1 if there
+	 *         is nothing to compare
+	 */
 	private int wantedAt(int position) {
 		int wanted = layout.applyAsInt(position);
 		if (wanted <= -1 || wanted == ItemID.BANK_FILLER || rules.getIgnoredPositions().contains(position)) {
@@ -149,7 +159,8 @@ class DiffCalculator {
 		ItemRule rule = rules.getItems().get(wanted);
 
 		if (actual != wanted
-			&& (rule == null || !rule.isVariations() || variation.applyAsInt(actual) != variation.applyAsInt(wanted))) {
+				&& (rule == null || !rule.isVariations()
+						|| variation.applyAsInt(actual) != variation.applyAsInt(wanted))) {
 			return false;
 		}
 		if (rule == null) {
@@ -161,6 +172,6 @@ class DiffCalculator {
 		}
 		// a variation without a number, such as uncharged jewellery, has no doses
 		return rule.getDoseCompare() == null
-			|| rule.getDoseCompare().test(Math.max(0, doses.applyAsInt(actual)), rule.getDoses());
+				|| rule.getDoseCompare().test(Math.max(0, doses.applyAsInt(actual)), rule.getDoses());
 	}
 }

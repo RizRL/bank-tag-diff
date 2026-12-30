@@ -1,11 +1,11 @@
-package com.banktagsdiff;
+package com.banktagdiff;
 
 import lombok.RequiredArgsConstructor;
 
 @RequiredArgsConstructor
-public enum FillStyle {
+public enum OutlineStyle {
 	BOX("Box"),
-	BACKGROUND("Background Only"),
+	CORNER_BRACKETS("Corner Brackets"),
 	ITEM_SILHOUETTE("Item Silhouette");
 
 	private final String label;

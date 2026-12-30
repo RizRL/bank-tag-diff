@@ -1,4 +1,4 @@
-package com.banktagsdiff;
+package com.banktagdiff;
 
 import java.awt.BorderLayout;
 import java.awt.Component;
@@ -28,7 +28,8 @@ import net.runelite.client.ui.PluginPanel;
 import net.runelite.client.util.QuantityFormatter;
 
 /**
- * Side panel which shows the equipment and inventory of the open tag tab's layout, and edits its settings. Changes are
+ * Side panel which shows the equipment and inventory of the open tag tab's
+ * layout, and edits its settings. Changes are
  * saved on the client thread; the plugin then hands back a new view.
  */
 class DiffPanel extends PluginPanel {
@@ -77,21 +78,22 @@ class DiffPanel extends PluginPanel {
 		}
 
 		addRow(checkBox("Enable diff highlight", view.getRules().isEnabled(),
-			enabled -> ruleStore.setEnabled(tag, enabled)));
+				enabled -> ruleStore.setEnabled(tag, enabled)));
 		if (!view.getRules().isEnabled()) {
 			return;
 		}
 
 		LayoutRules rules = view.getRules();
 		addRow(checkBox("Check gear", rules.isCheckEquipment(),
-			check -> ruleStore.update(tag, r -> r.setCheckEquipment(check))));
+				check -> ruleStore.update(tag, r -> r.setCheckEquipment(check))));
 		JCheckBox carried = checkBox("Gear may be in inventory", rules.isGearInInventory(),
-			allow -> ruleStore.update(tag, r -> r.setGearInInventory(allow)));
-		carried.setToolTipText("Do not highlight gear which is carried instead of worn. Right-click a gear item to override this.");
+				allow -> ruleStore.update(tag, r -> r.setGearInInventory(allow)));
+		carried.setToolTipText(
+				"Do not highlight gear which is carried instead of worn. Right-click a gear item to override this.");
 		carried.setEnabled(rules.isCheckEquipment());
 		addRow(carried);
 		addRow(checkBox("Check inventory", rules.isCheckInventory(),
-			check -> ruleStore.update(tag, r -> r.setCheckInventory(check))));
+				check -> ruleStore.update(tag, r -> r.setCheckInventory(check))));
 		addRow(title("Gear"));
 		addRow(grid(view, 0, EQUIPMENT_COLUMNS, EQUIPMENT_ROWS, !rules.isCheckEquipment()));
 		addRow(title("Inventory"));
@@ -185,9 +187,11 @@ class DiffPanel extends PluginPanel {
 		SlotLabel label = new SlotLabel(marker, ignored, unchecked);
 		if (item != null) {
 			itemManager.getImage(item.getItemId()).addTo(label);
-			label.setToolTipText(notes.isEmpty() ? item.getName() : item.getName() + " (" + String.join(", ", notes) + ")");
+			label.setToolTipText(
+					notes.isEmpty() ? item.getName() : item.getName() + " (" + String.join(", ", notes) + ")");
 		}
-		// an empty slot is never highlighted, so it only needs a menu to undo an earlier ignore
+		// an empty slot is never highlighted, so it only needs a menu to undo an
+		// earlier ignore
 		if (item != null || ignored) {
 			label.setComponentPopupMenu(menu(view, position, item, rule, ignored));
 		}
@@ -200,7 +204,8 @@ class DiffPanel extends PluginPanel {
 
 		if (item != null) {
 			int itemId = item.getItemId();
-			JCheckBoxMenuItem variations = new JCheckBoxMenuItem("Match variations", rule != null && rule.isVariations());
+			JCheckBoxMenuItem variations = new JCheckBoxMenuItem("Match variations",
+					rule != null && rule.isVariations());
 			variations.addActionListener(e -> {
 				boolean value = variations.isSelected();
 				clientThread.invoke(() -> ruleStore.updateItem(tag, itemId, r -> r.setVariations(value)));
@@ -208,18 +213,21 @@ class DiffPanel extends PluginPanel {
 			menu.add(variations);
 
 			if (item.isDosed()) {
-				for (QuantityCompare compare : new QuantityCompare[]{QuantityCompare.AT_LEAST, QuantityCompare.AT_MOST}) {
-					String current = rule != null && rule.getDoseCompare() == compare ? " (" + rule.getDoses() + ")" : "";
+				for (QuantityCompare compare : new QuantityCompare[] { QuantityCompare.AT_LEAST,
+						QuantityCompare.AT_MOST }) {
+					String current = rule != null && rule.getDoseCompare() == compare ? " (" + rule.getDoses() + ")"
+							: "";
 					JMenuItem option = new JMenuItem("Doses " + compare.getLabel() + current + "...");
 					option.addActionListener(e -> promptNumber(
-						"Highlight " + item.getName() + " unless the doses are " + compare.getLabel() + ":",
-						value -> ruleStore.updateItem(tag, itemId, r -> r.requireDoses(compare, value))));
+							"Highlight " + item.getName() + " unless the doses are " + compare.getLabel() + ":",
+							value -> ruleStore.updateItem(tag, itemId, r -> r.requireDoses(compare, value))));
 					menu.add(option);
 				}
 			}
 
 			if (LayoutSlots.isInventoryPosition(position)) {
-				JCheckBoxMenuItem anySlot = new JCheckBoxMenuItem("Anywhere in inventory", rule != null && rule.isAnySlot());
+				JCheckBoxMenuItem anySlot = new JCheckBoxMenuItem("Anywhere in inventory",
+						rule != null && rule.isAnySlot());
 				anySlot.addActionListener(e -> {
 					boolean value = anySlot.isSelected();
 					clientThread.invoke(() -> ruleStore.updateItem(tag, itemId, r -> r.setAnySlot(value)));
@@ -227,7 +235,7 @@ class DiffPanel extends PluginPanel {
 				menu.add(anySlot);
 			} else {
 				JCheckBoxMenuItem carried = new JCheckBoxMenuItem("May be in inventory",
-					view.getRules().mayBeCarried(itemId));
+						view.getRules().mayBeCarried(itemId));
 				carried.addActionListener(e -> {
 					boolean value = carried.isSelected();
 					clientThread.invoke(() -> ruleStore.setCarried(tag, itemId, value));
@@ -239,8 +247,8 @@ class DiffPanel extends PluginPanel {
 				String current = rule != null && rule.getCompare() == compare ? " (" + rule.getQuantity() + ")" : "";
 				JMenuItem option = new JMenuItem("Stack " + compare.getLabel() + current + "...");
 				option.addActionListener(e -> promptNumber(
-					"Highlight " + item.getName() + " unless the stack is " + compare.getLabel() + ":",
-					value -> ruleStore.updateItem(tag, itemId, r -> r.requireStack(compare, value))));
+						"Highlight " + item.getName() + " unless the stack is " + compare.getLabel() + ":",
+						value -> ruleStore.updateItem(tag, itemId, r -> r.requireStack(compare, value))));
 				menu.add(option);
 			}
 

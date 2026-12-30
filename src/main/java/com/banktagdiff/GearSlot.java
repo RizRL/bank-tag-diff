@@ -1,4 +1,4 @@
-package com.banktagsdiff;
+package com.banktagdiff;
 
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;

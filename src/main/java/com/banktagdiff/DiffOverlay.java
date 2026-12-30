@@ -1,4 +1,4 @@
-package com.banktagsdiff;
+package com.banktagdiff;
 
 import java.awt.BasicStroke;
 import java.awt.Color;
@@ -14,12 +14,12 @@ class DiffOverlay extends WidgetItemOverlay {
 	/** Longest arm of a corner bracket. */
 	private static final int CORNER_LENGTH = 8;
 
-	private final BankTagsDiffPlugin plugin;
-	private final BankTagsDiffConfig config;
+	private final BankTagDiffPlugin plugin;
+	private final BankTagDiffConfig config;
 	private final HighlightImages images;
 
 	@Inject
-	private DiffOverlay(BankTagsDiffPlugin plugin, BankTagsDiffConfig config, HighlightImages images) {
+	private DiffOverlay(BankTagDiffPlugin plugin, BankTagDiffConfig config, HighlightImages images) {
 		this.plugin = plugin;
 		this.config = config;
 		this.images = images;
@@ -72,12 +72,16 @@ class DiffOverlay extends WidgetItemOverlay {
 			default:
 				graphics.setStroke(new BasicStroke(width));
 				// keep the whole line inside the item's bounds
-				graphics.drawRect(bounds.x + width / 2, bounds.y + width / 2, bounds.width - width, bounds.height - width);
+				graphics.drawRect(bounds.x + width / 2, bounds.y + width / 2, bounds.width - width,
+						bounds.height - width);
 				break;
 		}
 	}
 
-	/** Draws the arms as rectangles which do not overlap, so that a translucent color stays even. */
+	/**
+	 * Draws the arms as rectangles which do not overlap, so that a translucent
+	 * color stays even.
+	 */
 	private static void corners(Graphics2D graphics, Rectangle bounds, int width) {
 		int length = Math.min(CORNER_LENGTH, Math.min(bounds.width, bounds.height) / 3);
 		int right = bounds.x + bounds.width;

@@ -1,4 +1,4 @@
-package com.banktagsdiff;
+package com.banktagdiff;
 
 import java.text.ParseException;
 import java.util.function.Consumer;
@@ -21,7 +21,8 @@ import net.runelite.client.util.QuantityFormatter;
 import net.runelite.client.util.Text;
 
 /**
- * The right-click options on tag tabs and on the items of a highlighted layout. These only change this plugin's
+ * The right-click options on tag tabs and on the items of a highlighted layout.
+ * These only change this plugin's
  * config.
  */
 @Singleton
@@ -48,7 +49,8 @@ class DiffMenu {
 	private RuleStore ruleStore;
 
 	void onMenuEntryAdded(MenuEntryAdded event) {
-		if (event.getActionParam1() != InterfaceID.Bankmain.ITEMS_CONTAINER || !DISABLE_LAYOUT.equals(event.getOption())) {
+		if (event.getActionParam1() != InterfaceID.Bankmain.ITEMS_CONTAINER
+				|| !DISABLE_LAYOUT.equals(event.getOption())) {
 			return;
 		}
 
@@ -56,10 +58,10 @@ class DiffMenu {
 		boolean enabled = ruleStore.isEnabled(tag);
 		// index 1 is just above Cancel, so the left click action is unchanged
 		client.getMenu().createMenuEntry(1)
-			.setOption(enabled ? "Disable diff highlight" : "Enable diff highlight")
-			.setTarget(event.getTarget())
-			.setType(MenuAction.RUNELITE)
-			.onClick(e -> ruleStore.setEnabled(tag, !enabled));
+				.setOption(enabled ? "Disable diff highlight" : "Enable diff highlight")
+				.setTarget(event.getTarget())
+				.setType(MenuAction.RUNELITE)
+				.onClick(e -> ruleStore.setEnabled(tag, !enabled));
 	}
 
 	void onMenuOpened(MenuOpened event) {
@@ -87,37 +89,38 @@ class DiffMenu {
 		boolean ignored = rules.getIgnoredPositions().contains(position);
 
 		Menu menu = client.getMenu().createMenuEntry(1)
-			.setOption("Diff check")
-			.setTarget(target)
-			.setType(MenuAction.RUNELITE)
-			.createSubMenu();
+				.setOption("Diff check")
+				.setTarget(target)
+				.setType(MenuAction.RUNELITE)
+				.createSubMenu();
 
 		addOption(menu, "Match variations: " + (rule.isVariations() ? "on" : "off"),
-			() -> ruleStore.updateItem(tag, itemId, r -> r.setVariations(!r.isVariations())));
+				() -> ruleStore.updateItem(tag, itemId, r -> r.setVariations(!r.isVariations())));
 
 		if (Doses.of(itemManager.getItemComposition(itemId).getName()) != -1) {
-			for (QuantityCompare compare : new QuantityCompare[]{QuantityCompare.AT_LEAST, QuantityCompare.AT_MOST}) {
+			for (QuantityCompare compare : new QuantityCompare[] { QuantityCompare.AT_LEAST,
+					QuantityCompare.AT_MOST }) {
 				String current = rule.getDoseCompare() == compare ? " (" + rule.getDoses() + ")" : "";
 				addOption(menu, "Doses " + compare.getLabel() + current,
-					() -> promptNumber(itemId, "the doses are " + compare.getLabel(),
-						value -> ruleStore.updateItem(tag, itemId, r -> r.requireDoses(compare, value))));
+						() -> promptNumber(itemId, "the doses are " + compare.getLabel(),
+								value -> ruleStore.updateItem(tag, itemId, r -> r.requireDoses(compare, value))));
 			}
 		}
 
 		if (LayoutSlots.isInventoryPosition(position)) {
 			addOption(menu, "Anywhere in inventory: " + (rule.isAnySlot() ? "on" : "off"),
-				() -> ruleStore.updateItem(tag, itemId, r -> r.setAnySlot(!r.isAnySlot())));
+					() -> ruleStore.updateItem(tag, itemId, r -> r.setAnySlot(!r.isAnySlot())));
 		} else {
 			boolean carried = rules.mayBeCarried(itemId);
 			addOption(menu, "May be in inventory: " + (carried ? "on" : "off"),
-				() -> ruleStore.setCarried(tag, itemId, !carried));
+					() -> ruleStore.setCarried(tag, itemId, !carried));
 		}
 
 		for (QuantityCompare compare : QuantityCompare.values()) {
 			String current = rule.getCompare() == compare ? " (" + rule.getQuantity() + ")" : "";
 			addOption(menu, "Stack " + compare.getLabel() + current,
-				() -> promptNumber(itemId, "the stack is " + compare.getLabel(),
-					value -> ruleStore.updateItem(tag, itemId, r -> r.requireStack(compare, value))));
+					() -> promptNumber(itemId, "the stack is " + compare.getLabel(),
+							value -> ruleStore.updateItem(tag, itemId, r -> r.requireStack(compare, value))));
 		}
 
 		if (!rule.isDefault()) {
@@ -125,34 +128,35 @@ class DiffMenu {
 		}
 
 		addOption(menu, ignored ? "Stop ignoring slot" : "Ignore slot",
-			() -> ruleStore.setIgnored(tag, position, !ignored));
+				() -> ruleStore.setIgnored(tag, position, !ignored));
 	}
 
 	private static void addOption(Menu menu, String option, Runnable action) {
-		// inserting at 0 lists the options from top to bottom in the order they are added
+		// inserting at 0 lists the options from top to bottom in the order they are
+		// added
 		menu.createMenuEntry(0)
-			.setOption(option)
-			.setType(MenuAction.RUNELITE)
-			.onClick(e -> action.run());
+				.setOption(option)
+				.setType(MenuAction.RUNELITE)
+				.onClick(e -> action.run());
 	}
 
 	/**
 	 * @param condition what the item must satisfy to not be highlighted
-	 * @param save run on the client thread with the number entered
+	 * @param save      run on the client thread with the number entered
 	 */
 	private void promptNumber(int itemId, String condition, IntConsumer save) {
 		String name = itemManager.getItemComposition(itemId).getName();
 		chatboxPanelManager.openTextInput("Highlight " + name + " unless " + condition + ":")
-			.addCharValidator(c -> "0123456789kmb".indexOf(Character.toLowerCase(c)) != -1)
-			.onDone((Consumer<String>) input -> clientThread.invoke(() -> {
-				long number;
-				try {
-					number = QuantityFormatter.parseQuantity(input);
-				} catch (ParseException e) {
-					return;
-				}
-				save.accept((int) Math.min(number, Integer.MAX_VALUE));
-			}))
-			.build();
+				.addCharValidator(c -> "0123456789kmb".indexOf(Character.toLowerCase(c)) != -1)
+				.onDone((Consumer<String>) input -> clientThread.invoke(() -> {
+					long number;
+					try {
+						number = QuantityFormatter.parseQuantity(input);
+					} catch (ParseException e) {
+						return;
+					}
+					save.accept((int) Math.min(number, Integer.MAX_VALUE));
+				}))
+				.build();
 	}
 }

@@ -1,8 +1,10 @@
-package com.banktagsdiff;
+package com.banktagdiff;
 
 /**
- * Where the player's equipment and inventory sit in the default bank tag layout. This mirrors the "Default" auto
- * layout of the core Bank Tags plugin: equipment in the left three columns, inventory in the right four.
+ * Where the player's equipment and inventory sit in the default bank tag
+ * layout. This mirrors the "Default" auto
+ * layout of the core Bank Tags plugin: equipment in the left three columns,
+ * inventory in the right four.
  */
 final class LayoutSlots {
 	static final int INVENTORY_SIZE = 28;
@@ -20,8 +22,8 @@ final class LayoutSlots {
 
 	static boolean isInventoryPosition(int position) {
 		return position >= 0
-			&& position < INVENTORY_SIZE / INVENTORY_WIDTH * ROW_WIDTH
-			&& position % ROW_WIDTH >= INVENTORY_COLUMN;
+				&& position < INVENTORY_SIZE / INVENTORY_WIDTH * ROW_WIDTH
+				&& position % ROW_WIDTH >= INVENTORY_COLUMN;
 	}
 
 	static boolean isMapped(int position) {

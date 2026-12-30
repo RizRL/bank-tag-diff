@@ -1,10 +1,11 @@
-package com.banktagsdiff;
+package com.banktagdiff;
 
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Reads the doses, or charges, which the game puts at the end of an item name, such as "Prayer potion(4)".
+ * Reads the doses, or charges, which the game puts at the end of an item name,
+ * such as "Prayer potion(4)".
  */
 final class Doses {
 	private static final Pattern SUFFIX = Pattern.compile("\\((\\d{1,6})\\)$");

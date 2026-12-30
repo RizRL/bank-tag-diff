@@ -1,13 +1,11 @@
-package com.banktagsdiff;
-
-import com.banktagsdiff.BankTagsDiffPlugin;
+package com.banktagdiff;
 
 import net.runelite.client.RuneLite;
 import net.runelite.client.externalplugins.ExternalPluginManager;
 
-public class BankTagsDiffPluginTest {
+public class BankTagDiffPluginTest {
 	public static void main(String[] args) throws Exception {
-		ExternalPluginManager.loadBuiltin(BankTagsDiffPlugin.class);
+		ExternalPluginManager.loadBuiltin(BankTagDiffPlugin.class);
 		RuneLite.main(args);
 	}
 }

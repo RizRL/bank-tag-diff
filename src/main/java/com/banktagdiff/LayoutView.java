@@ -1,10 +1,11 @@
-package com.banktagsdiff;
+package com.banktagdiff;
 
 import java.util.Map;
 import lombok.Value;
 
 /**
- * What the side panel shows of the open tag tab. Built on the client thread and compared by value, so that the panel
+ * What the side panel shows of the open tag tab. Built on the client thread and
+ * compared by value, so that the panel
  * is only rebuilt when something it shows has changed.
  */
 @Value

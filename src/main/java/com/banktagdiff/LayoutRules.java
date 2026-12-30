@@ -1,4 +1,4 @@
-package com.banktagsdiff;
+package com.banktagdiff;
 
 import java.util.HashMap;
 import java.util.HashSet;
@@ -17,9 +17,14 @@ class LayoutRules {
 	private boolean enabled;
 	private boolean checkEquipment = true;
 	private boolean checkInventory = true;
-	/** Accept a gear item which is carried instead of worn, unless the item's own rule says otherwise. */
+	/**
+	 * Accept a gear item which is carried instead of worn, unless the item's own
+	 * rule says otherwise.
+	 */
 	private boolean gearInInventory;
-	/** Keyed by canonical item id, so that rules follow an item when it is dragged. */
+	/**
+	 * Keyed by canonical item id, so that rules follow an item when it is dragged.
+	 */
 	private Map<Integer, ItemRule> items = new HashMap<>();
 	/** Layout positions which are never highlighted. */
 	private Set<Integer> ignoredPositions = new HashSet<>();
@@ -31,14 +36,17 @@ class LayoutRules {
 	}
 
 	boolean isDefault() {
-		return !enabled && checkEquipment && checkInventory && !gearInInventory && items.isEmpty() && ignoredPositions.isEmpty();
+		return !enabled && checkEquipment && checkInventory && !gearInInventory && items.isEmpty()
+				&& ignoredPositions.isEmpty();
 	}
 
 	/**
-	 * Drops the settings of slots which are now empty, and of items which are no longer in the layout. A layout without
-	 * any items is left alone, as Bank Tags saves one before filling it when a layout is turned on.
+	 * Drops the settings of slots which are now empty, and of items which are no
+	 * longer in the layout. A layout without
+	 * any items is left alone, as Bank Tags saves one before filling it when a
+	 * layout is turned on.
 	 *
-	 * @param layout the saved item id of each layout position, or -1
+	 * @param layout       the saved item id of each layout position, or -1
 	 * @param canonicalize maps an item id to the id which rules are keyed by
 	 * @return whether anything was dropped
 	 */

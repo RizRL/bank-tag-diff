@@ -1,4 +1,4 @@
-package com.banktagsdiff;
+package com.banktagdiff;
 
 import com.google.inject.Provides;
 import java.awt.BasicStroke;
@@ -43,13 +43,10 @@ import net.runelite.client.ui.NavigationButton;
 import net.runelite.client.ui.overlay.OverlayManager;
 import net.runelite.client.util.Text;
 
-@PluginDescriptor(
-	name = "Bank Tag Diff",
-	description = "Highlights items in a Bank Tag layout which differ from your equipment and inventory",
-	tags = {"bank", "tag", "layout", "highlight", "diff", "loadout"}
-)
+@PluginDescriptor(name = "Bank Tag Diff", description = "Highlights items in a Bank Tag layout which differ from your equipment and inventory", tags = {
+		"bank", "tag", "layout", "highlight", "diff", "loadout" })
 @PluginDependency(BankTagsPlugin.class)
-public class BankTagsDiffPlugin extends Plugin {
+public class BankTagDiffPlugin extends Plugin {
 	@Inject
 	private Client client;
 
@@ -57,7 +54,7 @@ public class BankTagsDiffPlugin extends Plugin {
 	private ClientThread clientThread;
 
 	@Inject
-	private BankTagsDiffConfig config;
+	private BankTagDiffConfig config;
 
 	@Inject
 	private ItemManager itemManager;
@@ -83,12 +80,18 @@ public class BankTagsDiffPlugin extends Plugin {
 	@Inject
 	private DiffOverlay overlay;
 
-	/** Positions in the open layout to highlight. Updated on events so that the overlay only has to look them up. */
+	/**
+	 * Positions in the open layout to highlight. Updated on events so that the
+	 * overlay only has to look them up.
+	 */
 	@Getter
 	private Set<Integer> mismatches = Collections.emptySet();
 
 	private DiffPanel panel;
-	/** Null while the plugin is stopped. Only used on the Swing thread, like the flag below. */
+	/**
+	 * Null while the plugin is stopped. Only used on the Swing thread, like the
+	 * flag below.
+	 */
 	private NavigationButton navigationButton;
 	private boolean navigationShown;
 	/** The view last given to the panel. Only used on the client thread. */
@@ -98,11 +101,11 @@ public class BankTagsDiffPlugin extends Plugin {
 	protected void startUp() {
 		panel = injector.getInstance(DiffPanel.class);
 		navigationButton = NavigationButton.builder()
-			.tooltip("Bank Tag Diff")
-			.icon(icon())
-			.priority(8)
-			.panel(panel)
-			.build();
+				.tooltip("Bank Tag Diff")
+				.icon(icon())
+				.priority(8)
+				.panel(panel)
+				.build();
 		updateNavigation();
 		overlayManager.add(overlay);
 		clientThread.invoke(() -> {
@@ -140,11 +143,12 @@ public class BankTagsDiffPlugin extends Plugin {
 	@Subscribe
 	public void onConfigChanged(ConfigChanged event) {
 		boolean bankTags = BankTagsPlugin.CONFIG_GROUP.equals(event.getGroup());
-		// a profile switch also changes the tab list, but must not move or delete any settings
+		// a profile switch also changes the tab list, but must not move or delete any
+		// settings
 		if (bankTags && BankTagsPlugin.TAG_TABS_CONFIG.equals(event.getKey()) && ruleStore.isCurrentProfile()) {
 			clientThread.invoke(() -> ruleStore.onTabsChanged(event.getOldValue(), event.getNewValue()));
 		}
-		if (bankTags || BankTagsDiffConfig.GROUP.equals(event.getGroup())) {
+		if (bankTags || BankTagDiffConfig.GROUP.equals(event.getGroup())) {
 			// later, so that Bank Tags has finished making its changes
 			clientThread.invokeLater(this::recompute);
 			SwingUtilities.invokeLater(this::updateNavigation);
@@ -213,22 +217,23 @@ public class BankTagsDiffPlugin extends Plugin {
 		}
 
 		mismatches = DiffCalculator.builder()
-			.layout(layout::getItemAtPos)
-			.canonicalize(itemManager::canonicalize)
-			.variation(ItemVariationMapping::map)
-			.doses(itemId -> Doses.of(itemManager.getItemComposition(itemId).getName()))
-			.rules(rules)
-			.build()
-			.mismatches(items(InventoryID.WORN), items(InventoryID.INV));
+				.layout(layout::getItemAtPos)
+				.canonicalize(itemManager::canonicalize)
+				.variation(ItemVariationMapping::map)
+				.doses(itemId -> Doses.of(itemManager.getItemComposition(itemId).getName()))
+				.rules(rules)
+				.build()
+				.mismatches(items(InventoryID.WORN), items(InventoryID.INV));
 	}
 
 	/**
-	 * Matches the settings to the layout as saved by Bank Tags, rather than to the open layout, which may be an auto
+	 * Matches the settings to the layout as saved by Bank Tags, rather than to the
+	 * open layout, which may be an auto
 	 * layout the player has yet to keep.
 	 */
 	private void pruneRules(String tag) {
 		String saved = configManager.getConfiguration(BankTagsPlugin.CONFIG_GROUP,
-			BankTagsPlugin.TAG_LAYOUT_PREFIX + Text.standardize(tag));
+				BankTagsPlugin.TAG_LAYOUT_PREFIX + Text.standardize(tag));
 		if (saved != null) {
 			int[] layout = Text.fromCSV(saved).stream().mapToInt(Integer::parseInt).toArray();
 			ruleStore.prune(tag, layout, itemManager::canonicalize);
@@ -279,7 +284,7 @@ public class BankTagsDiffPlugin extends Plugin {
 	}
 
 	@Provides
-	BankTagsDiffConfig provideConfig(ConfigManager configManager) {
-		return configManager.getConfig(BankTagsDiffConfig.class);
+	BankTagDiffConfig provideConfig(ConfigManager configManager) {
+		return configManager.getConfig(BankTagDiffConfig.class);
 	}
 }

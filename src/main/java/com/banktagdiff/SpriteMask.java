@@ -1,4 +1,4 @@
-package com.banktagsdiff;
+package com.banktagdiff;
 
 /**
  * Pixel operations on item sprites, given as rows of ARGB values.
@@ -46,10 +46,12 @@ final class SpriteMask {
 	}
 
 	/**
-	 * Colors the pixels which are in the mask, or those outside it when inverted. Pixels which differ between the two
-	 * sprites are left clear, so that the stack size drawn on an item stays readable.
+	 * Colors the pixels which are in the mask, or those outside it when inverted.
+	 * Pixels which differ between the two
+	 * sprites are left clear, so that the stack size drawn on an item stays
+	 * readable.
 	 *
-	 * @param plain the item sprite without its stack size
+	 * @param plain    the item sprite without its stack size
 	 * @param numbered the item sprite with its stack size
 	 */
 	static int[] paint(boolean[] mask, boolean invert, int argb, int[] plain, int[] numbered) {

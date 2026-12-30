@@ -1,4 +1,4 @@
-package com.banktagsdiff;
+package com.banktagdiff;
 
 import com.google.gson.Gson;
 import com.google.gson.JsonParseException;
@@ -14,8 +14,10 @@ import net.runelite.client.config.ConfigManager;
 import net.runelite.client.util.Text;
 
 /**
- * Persists the settings of each tag tab's layout, as one JSON config value per layout. Keeping them in the config means
- * that they belong to the RuneLite profile and are carried by its cloud sync, as Bank Tags' own layouts are.
+ * Persists the settings of each tag tab's layout, as one JSON config value per
+ * layout. Keeping them in the config means
+ * that they belong to the RuneLite profile and are carried by its cloud sync,
+ * as Bank Tags' own layouts are.
  * <p>
  * Only used on the client thread.
  */
@@ -23,7 +25,10 @@ import net.runelite.client.util.Text;
 @Singleton
 class RuleStore {
 	private static final String RULES_PREFIX = "rules_";
-	/** Config key which listed the highlighted tabs, before each layout's settings held that. */
+	/**
+	 * Config key which listed the highlighted tabs, before each layout's settings
+	 * held that.
+	 */
 	private static final String OLD_ENABLED_TABS = "enabledTabs";
 
 	@Inject
@@ -41,7 +46,9 @@ class RuleStore {
 		migrateEnabledTabs();
 	}
 
-	/** @return false during a switch to another profile, until it has been loaded */
+	/**
+	 * @return false during a switch to another profile, until it has been loaded
+	 */
 	boolean isCurrentProfile() {
 		return configManager.getProfile().getId() == profileId;
 	}
@@ -52,7 +59,7 @@ class RuleStore {
 
 	/** @return the settings of a tag tab, as a new object each time */
 	LayoutRules get(String tag) {
-		String json = configManager.getConfiguration(BankTagsDiffConfig.GROUP, key(tag));
+		String json = configManager.getConfiguration(BankTagDiffConfig.GROUP, key(tag));
 		if (json != null) {
 			try {
 				LayoutRules rules = gson.fromJson(json, LayoutRules.class);
@@ -87,7 +94,10 @@ class RuleStore {
 		});
 	}
 
-	/** Choosing what the tag tab already does removes the item's override, so that it follows the tab again. */
+	/**
+	 * Choosing what the tag tab already does removes the item's override, so that
+	 * it follows the tab again.
+	 */
 	void setCarried(String tag, int itemId, boolean carried) {
 		update(tag, rules -> {
 			ItemRule rule = rules.getItems().computeIfAbsent(itemId, id -> new ItemRule());
@@ -121,7 +131,8 @@ class RuleStore {
 	}
 
 	/**
-	 * Follows Bank Tags renaming or deleting a tag tab, going by how its list of tabs changed. Bank Tags does either to
+	 * Follows Bank Tags renaming or deleting a tag tab, going by how its list of
+	 * tabs changed. Bank Tags does either to
 	 * one tab at a time, so any other change is left alone.
 	 */
 	void onTabsChanged(String oldTabs, String newTabs) {
@@ -140,31 +151,32 @@ class RuleStore {
 		}
 
 		String oldName = removed.iterator().next();
-		String json = configManager.getConfiguration(BankTagsDiffConfig.GROUP, key(oldName));
+		String json = configManager.getConfiguration(BankTagDiffConfig.GROUP, key(oldName));
 		if (json == null) {
-			// nothing to move, and anything under the new name may have arrived with it from another computer
+			// nothing to move, and anything under the new name may have arrived with it
+			// from another computer
 			return;
 		}
 
 		if (!added.isEmpty()) {
-			configManager.setConfiguration(BankTagsDiffConfig.GROUP, key(added.iterator().next()), json);
+			configManager.setConfiguration(BankTagDiffConfig.GROUP, key(added.iterator().next()), json);
 		}
-		configManager.unsetConfiguration(BankTagsDiffConfig.GROUP, key(oldName));
+		configManager.unsetConfiguration(BankTagDiffConfig.GROUP, key(oldName));
 	}
 
 	private void save(String tag, LayoutRules rules) {
 		if (rules.isDefault()) {
-			configManager.unsetConfiguration(BankTagsDiffConfig.GROUP, key(tag));
+			configManager.unsetConfiguration(BankTagDiffConfig.GROUP, key(tag));
 		} else {
-			configManager.setConfiguration(BankTagsDiffConfig.GROUP, key(tag), gson.toJson(rules));
+			configManager.setConfiguration(BankTagDiffConfig.GROUP, key(tag), gson.toJson(rules));
 		}
 	}
 
 	private void migrateEnabledTabs() {
-		String enabled = configManager.getConfiguration(BankTagsDiffConfig.GROUP, OLD_ENABLED_TABS);
+		String enabled = configManager.getConfiguration(BankTagDiffConfig.GROUP, OLD_ENABLED_TABS);
 		if (enabled != null) {
 			tabs(enabled).forEach(tag -> setEnabled(tag, true));
-			configManager.unsetConfiguration(BankTagsDiffConfig.GROUP, OLD_ENABLED_TABS);
+			configManager.unsetConfiguration(BankTagDiffConfig.GROUP, OLD_ENABLED_TABS);
 		}
 	}
 

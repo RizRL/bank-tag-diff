@@ -1,4 +1,4 @@
-package com.banktagsdiff;
+package com.banktagdiff;
 
 import com.google.common.cache.Cache;
 import com.google.common.cache.CacheBuilder;
@@ -11,17 +11,21 @@ import net.runelite.client.game.ItemManager;
 import net.runelite.client.util.AsyncBufferedImage;
 
 /**
- * Builds and caches the highlight images which follow the shape of an item. Only used on the client thread.
+ * Builds and caches the highlight images which follow the shape of an item.
+ * Only used on the client thread.
  */
 @Singleton
 class HighlightImages {
 	@Inject
 	private ItemManager itemManager;
 
-	/** Keyed by everything an image depends on, so that it never has to be cleared when the config changes. */
+	/**
+	 * Keyed by everything an image depends on, so that it never has to be cleared
+	 * when the config changes.
+	 */
 	private final Cache<List<Object>, BufferedImage> images = CacheBuilder.newBuilder()
-		.maximumSize(200)
-		.build();
+			.maximumSize(200)
+			.build();
 
 	BufferedImage outline(int itemId, int quantity, int width, Color color) {
 		int argb = color.getRGB();
@@ -53,7 +57,8 @@ class HighlightImages {
 	 * @param shape the image to take the shape from, or null to use the item sprite
 	 * @return an image which is filled in once the item sprites have loaded
 	 */
-	private BufferedImage create(int itemId, int quantity, BufferedImage shape, int dilation, boolean invert, int argb) {
+	private BufferedImage create(int itemId, int quantity, BufferedImage shape, int dilation, boolean invert,
+			int argb) {
 		boolean numbers = quantity > 1 || quantity == 1 && itemManager.getItemComposition(itemId).isStackable();
 		AsyncBufferedImage plain = itemManager.getImage(itemId, quantity, false);
 		AsyncBufferedImage numbered = itemManager.getImage(itemId, quantity, numbers);
@@ -65,7 +70,7 @@ class HighlightImages {
 			int[] plainPixels = pixels(plain);
 			boolean[] mask = SpriteMask.opaque(shape == null ? plainPixels : pixels(shape));
 			int[] painted = SpriteMask.paint(SpriteMask.dilate(mask, width, dilation), invert, argb,
-				plainPixels, pixels(numbered));
+					plainPixels, pixels(numbered));
 			image.setRGB(0, 0, width, height, painted, 0, width);
 		};
 		plain.onLoaded(paint);

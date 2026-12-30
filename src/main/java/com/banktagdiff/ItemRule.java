@@ -1,4 +1,4 @@
-package com.banktagsdiff;
+package com.banktagdiff;
 
 import lombok.Data;
 
@@ -11,7 +11,10 @@ class ItemRule {
 	private boolean variations;
 	/** Accept the item in any inventory slot, instead of only the matching one. */
 	private boolean anySlot;
-	/** Whether this item as gear may be carried instead of worn, or null to follow the tag tab's setting. */
+	/**
+	 * Whether this item as gear may be carried instead of worn, or null to follow
+	 * the tag tab's setting.
+	 */
 	private Boolean carried;
 	/** Null when the stack size is not checked. */
 	private QuantityCompare compare;
@@ -20,7 +23,10 @@ class ItemRule {
 	private QuantityCompare doseCompare;
 	private int doses;
 
-	/** A dose check only means something while other doses are accepted, so it is dropped with the variations. */
+	/**
+	 * A dose check only means something while other doses are accepted, so it is
+	 * dropped with the variations.
+	 */
 	void setVariations(boolean variations) {
 		this.variations = variations;
 		if (!variations) {
