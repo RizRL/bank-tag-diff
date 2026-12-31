@@ -1,7 +1,10 @@
 package com.banktagdiff;
 
 import java.awt.BorderLayout;
+import java.awt.Color;
 import java.awt.Component;
+import java.awt.Cursor;
+import java.awt.Dimension;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
@@ -24,10 +27,13 @@ import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JPopupMenu;
 import javax.swing.SwingUtilities;
+import javax.swing.border.EmptyBorder;
 import net.runelite.client.callback.ClientThread;
 import net.runelite.client.game.ItemManager;
+import net.runelite.client.ui.ColorScheme;
 import net.runelite.client.ui.FontManager;
 import net.runelite.client.ui.PluginPanel;
+import net.runelite.client.ui.components.PluginErrorPanel;
 import net.runelite.client.util.QuantityFormatter;
 
 /**
@@ -41,6 +47,15 @@ class BankTagDiffPanel extends PluginPanel {
 	private static final int EQUIPMENT_ROWS = 5;
 	private static final int EQUIPMENT_COLUMNS = 3;
 	private static final int INVENTORY_COLUMN = 4;
+	private static final Dimension ICON_SIZE = new Dimension(36, 32);
+	// the RuneScape fonts lack some of the marker symbols, so those use another
+	private static final String HELP = "<html>Left-click a slot to ignore or stop ignoring it.<br>"
+			+ "Right-click an item to change its rules.<br><br>"
+			+ "<font face='Dialog'>*</font> any variation<br>"
+			+ "<font face='Dialog'>\u2265 \u2264 =</font> dose or stack size checked<br>"
+			+ "<font face='Dialog'>\u2194</font> may be anywhere in the inventory<br>"
+			+ "<font face='Dialog'>!</font> must be worn<br>"
+			+ "Dimmed and struck through: ignored</html>";
 
 	private final ItemManager itemManager;
 	private final ClientThread clientThread;
@@ -64,7 +79,7 @@ class BankTagDiffPanel extends PluginPanel {
 	void display(LayoutView view) {
 		content.removeAll();
 		if (view == null) {
-			addRow(text("Open a tag tab in your bank."));
+			addRow(emptyState("No tag tab open", "Open a tag tab in your bank."));
 		} else {
 			addLayout(view);
 		}
@@ -74,14 +89,17 @@ class BankTagDiffPanel extends PluginPanel {
 
 	private void addLayout(LayoutView view) {
 		String tag = view.getTag();
-		addRow(new JLabel(tag));
+		addRow(header(view));
 		if (!view.isHasLayout()) {
-			addRow(text("This tag tab has no layout."));
+			addRow(emptyState("No layout", "This tag tab has no layout."));
 			return;
 		}
 
-		addRow(checkBox("Enable diff highlight", view.getRules().isEnabled(),
-				enabled -> ruleStore.setEnabled(tag, enabled)));
+		JCheckBox highlight = checkBox("Enable diff highlight", view.getRules().isEnabled(),
+				enabled -> ruleStore.setEnabled(tag, enabled));
+		highlight.setToolTipText(
+				"Highlight items in the layout which differ from your equipment and inventory.");
+		addRow(highlight);
 		if (!view.getRules().isEnabled()) {
 			return;
 		}
@@ -107,8 +125,6 @@ class BankTagDiffPanel extends PluginPanel {
 				"Highlight inventory items in the layout which are not in your inventory.");
 		addRow(checkInventory);
 
-		addRow(text("Left-click an item to ignore/unignore the slot."));
-		addRow(text("Right-click an item to change its rules."));
 		addRow(title("Gear"));
 		addRow(grid(view, 0, EQUIPMENT_COLUMNS, EQUIPMENT_ROWS, !rules.isCheckEquipment()));
 		addRow(title("Inventory"));
@@ -121,9 +137,40 @@ class BankTagDiffPanel extends PluginPanel {
 		content.add(Box.createVerticalStrut(6));
 	}
 
-	private static JLabel text(String text) {
-		// wraps the text to the width of the panel
-		return new JLabel("<html><body style='width: 140px'>" + text + "</body></html>");
+	/** The icon and name of the tag tab, with help for the slots below it. */
+	private JPanel header(LayoutView view) {
+		JPanel header = new JPanel(new BorderLayout(8, 0));
+		header.setBackground(ColorScheme.DARKER_GRAY_COLOR);
+		header.setBorder(new EmptyBorder(6, 8, 6, 8));
+
+		JLabel icon = new JLabel();
+		icon.setPreferredSize(ICON_SIZE);
+		itemManager.getImage(view.getIconItemId()).addTo(icon);
+		header.add(icon, BorderLayout.WEST);
+
+		JLabel name = new JLabel(view.getTag());
+		name.setFont(FontManager.getRunescapeBoldFont());
+		name.setForeground(Color.WHITE);
+		// a long name is cut short
+		name.setToolTipText(view.getTag());
+		header.add(name, BorderLayout.CENTER);
+
+		// the help is about the slots, so only show it along with them
+		if (view.isHasLayout() && view.getRules().isEnabled()) {
+			JLabel help = new JLabel("?");
+			help.setFont(FontManager.getRunescapeBoldFont());
+			help.setForeground(ColorScheme.LIGHT_GRAY_COLOR);
+			help.setBorder(new EmptyBorder(0, 4, 0, 2));
+			help.setToolTipText(HELP);
+			header.add(help, BorderLayout.EAST);
+		}
+		return header;
+	}
+
+	private static PluginErrorPanel emptyState(String title, String description) {
+		PluginErrorPanel panel = new PluginErrorPanel();
+		panel.setContent(title, description);
+		return panel;
 	}
 
 	private static JPanel title(String text) {
@@ -207,8 +254,19 @@ class BankTagDiffPanel extends PluginPanel {
 		// an empty slot is never highlighted, so it only needs a menu to undo an
 		// earlier ignore
 		if (item != null || ignored) {
+			label.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
 			label.setComponentPopupMenu(menu(view, position, item, rule, ignored));
 			label.addMouseListener(new MouseAdapter() {
+				@Override
+				public void mouseEntered(MouseEvent e) {
+					label.setBackground(ColorScheme.DARKER_GRAY_HOVER_COLOR);
+				}
+
+				@Override
+				public void mouseExited(MouseEvent e) {
+					label.setBackground(ColorScheme.DARKER_GRAY_COLOR);
+				}
+
 				@Override
 				public void mousePressed(MouseEvent e) {
 					// a popup trigger can be a left click, such as with control on macOS
@@ -298,7 +356,8 @@ class BankTagDiffPanel extends PluginPanel {
 	 * @param save run on the client thread with the number entered
 	 */
 	private void promptNumber(String message, IntConsumer save) {
-		String input = JOptionPane.showInputDialog(this, message);
+		String input = JOptionPane.showInputDialog(this, message, "Bank Tag Diff",
+				JOptionPane.PLAIN_MESSAGE);
 		if (input == null) {
 			return;
 		}

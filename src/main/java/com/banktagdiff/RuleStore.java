@@ -10,6 +10,9 @@ import java.util.stream.Collectors;
 import javax.inject.Inject;
 import javax.inject.Singleton;
 import lombok.extern.slf4j.Slf4j;
+import net.runelite.api.ChatMessageType;
+import net.runelite.client.chat.ChatMessageManager;
+import net.runelite.client.chat.QueuedMessage;
 import net.runelite.client.config.ConfigManager;
 import net.runelite.client.util.Text;
 
@@ -36,6 +39,12 @@ class RuleStore {
 
 	@Inject
 	private Gson gson;
+
+	@Inject
+	private ChatMessageManager chatMessageManager;
+
+	@Inject
+	private BankTagDiffConfig config;
 
 	/** The profile in use. Read by whichever thread posts config changes. */
 	private volatile long profileId;
@@ -80,8 +89,16 @@ class RuleStore {
 		save(tag, rules);
 	}
 
+	/** Turns highlighting on or off for a tag tab, and says so in the chat if wanted. */
 	void setEnabled(String tag, boolean enabled) {
 		update(tag, rules -> rules.setEnabled(enabled));
+
+		if (config.chatMessages()) {
+			chatMessageManager.queue(QueuedMessage.builder()
+					.type(ChatMessageType.CONSOLE)
+					.value("Diff highlight " + (enabled ? "enabled" : "disabled") + " for tag tab '" + tag + "'.")
+					.build());
+		}
 	}
 
 	void updateItem(String tag, int itemId, Consumer<ItemRule> change) {
@@ -175,7 +192,7 @@ class RuleStore {
 	private void migrateEnabledTabs() {
 		String enabled = configManager.getConfiguration(BankTagDiffConfig.GROUP, OLD_ENABLED_TABS);
 		if (enabled != null) {
-			tabs(enabled).forEach(tag -> setEnabled(tag, true));
+			tabs(enabled).forEach(tag -> update(tag, rules -> rules.setEnabled(true)));
 			configManager.unsetConfiguration(BankTagDiffConfig.GROUP, OLD_ENABLED_TABS);
 		}
 	}

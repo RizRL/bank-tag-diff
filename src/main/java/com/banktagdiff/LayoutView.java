@@ -11,6 +11,8 @@ import lombok.Value;
 @Value
 class LayoutView {
 	String tag;
+	/** The item Bank Tags shows on the tab. */
+	int iconItemId;
 	boolean hasLayout;
 	LayoutRules rules;
 	/** The layout items in equipment and inventory positions, keyed by position. */

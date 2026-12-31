@@ -44,9 +44,7 @@ class DiffOverlay extends WidgetItemOverlay {
 	}
 
 	private void fill(Graphics2D graphics, int itemId, int quantity, Rectangle bounds) {
-		Color base = config.fillColor();
-		int opacity = Math.max(0, Math.min(255, config.fillOpacity()));
-		Color color = new Color(base.getRed(), base.getGreen(), base.getBlue(), opacity);
+		Color color = config.fillColor();
 
 		FillStyle style = config.fillStyle();
 		if (style == FillStyle.BOX) {

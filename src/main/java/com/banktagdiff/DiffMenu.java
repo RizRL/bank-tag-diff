@@ -60,7 +60,7 @@ class DiffMenu {
 			return;
 		}
 
-		String tag = Text.standardize(event.getTarget());
+		String tag = Text.removeTags(event.getTarget());
 		boolean enabled = ruleStore.isEnabled(tag);
 		// index 1 is just above Cancel, so the left click action is unchanged
 		client.getMenu().createMenuEntry(1)
@@ -116,7 +116,7 @@ class DiffMenu {
 		boolean ignored = rules.getIgnoredPositions().contains(position);
 
 		Menu menu = client.getMenu().createMenuEntry(index)
-				.setOption("Diff check")
+				.setOption("Diff rules")
 				.setTarget(target)
 				.setType(MenuAction.RUNELITE)
 				.createSubMenu();

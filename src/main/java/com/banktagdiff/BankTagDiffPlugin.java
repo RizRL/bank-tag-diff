@@ -13,6 +13,7 @@ import java.util.Set;
 import javax.inject.Inject;
 import javax.swing.SwingUtilities;
 import lombok.Getter;
+import lombok.extern.slf4j.Slf4j;
 import net.runelite.api.Client;
 import net.runelite.api.Item;
 import net.runelite.api.ItemComposition;
@@ -44,8 +45,9 @@ import net.runelite.client.ui.NavigationButton;
 import net.runelite.client.ui.overlay.OverlayManager;
 import net.runelite.client.util.Text;
 
+@Slf4j
 @PluginDescriptor(name = "Bank Tag Diff", description = "Highlights items in a Bank Tag layout which differ from your equipment and inventory", tags = {
-		"bank", "tag", "layout", "highlight", "diff", "loadout" })
+		"bank", "tag", "layout", "highlight", "diff", "compare", "loadout", "gear", "inventory" })
 @PluginDependency(BankTagsPlugin.class)
 public class BankTagDiffPlugin extends Plugin {
 	@Inject
@@ -210,7 +212,7 @@ public class BankTagDiffPlugin extends Plugin {
 		Layout layout = bankTagsService.getActiveLayout();
 		pruneRules(tag);
 		LayoutRules rules = ruleStore.get(tag);
-		updatePanel(new LayoutView(tag, layout != null, rules, slotItems(layout)));
+		updatePanel(new LayoutView(tag, iconItemId(tag), layout != null, rules, slotItems(layout)));
 
 		if (layout == null || !rules.isEnabled()) {
 			mismatches = Collections.emptySet();
@@ -225,6 +227,20 @@ public class BankTagDiffPlugin extends Plugin {
 				.rules(rules)
 				.build()
 				.mismatches(items(InventoryID.WORN), items(InventoryID.INV));
+	}
+
+	/** The icon chosen for a tag tab, or the spade Bank Tags uses by default. */
+	private int iconItemId(String tag) {
+		String icon = configManager.getConfiguration(BankTagsPlugin.CONFIG_GROUP,
+				BankTagsPlugin.TAG_ICON_PREFIX + Text.standardize(tag));
+		if (icon != null) {
+			try {
+				return Integer.parseInt(icon);
+			} catch (NumberFormatException e) {
+				log.debug("Invalid icon for tag tab {}: {}", tag, icon);
+			}
+		}
+		return ItemID.SPADE;
 	}
 
 	/**

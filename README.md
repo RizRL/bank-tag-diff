@@ -5,6 +5,9 @@ wrong with your loadout before leaving the bank.
 
 Requires the built-in **Bank Tags** plugin.
 
+<!-- Screenshot: add docs/bank-highlight.png, then replace this comment with
+     ![Highlighted items in a bank layout](docs/bank-highlight.png) -->
+
 ## Usage
 
 1. Give a tag tab a layout with equipment on the left and inventory on the right. The "Auto layout: Default" option
@@ -21,6 +24,10 @@ layouts will give meaningless highlights.
 While a tag tab is open in the bank, the side panel shows the equipment and inventory of its layout. Once
 highlighting is enabled you can turn the gear or inventory check off for that tab, allow gear to be carried in the
 inventory instead of worn, left-click a slot to ignore or stop ignoring it, and right-click an item to edit its rules.
+Hover the **?** beside the tab name for a reminder.
+
+<!-- Screenshot: add docs/side-panel.png, then replace this comment with
+     ![The Bank Tag Diff side panel](docs/side-panel.png) -->
 
 A slot shows `*` when any variation is accepted, `≥` or `≤` with a number when the doses are checked, `≥`, `≤` or
 `=` alone when the stack size is checked, and `↔` when the item may be anywhere in the inventory. A gear item shows
@@ -33,20 +40,23 @@ are still available from the right-click menus, but the equipment and inventory 
 To keep the bank's right-click menus short, turn on **Shift right-click for options** in the plugin config. This
 plugin's options there then only appear while shift is held.
 
+A chat message confirms when highlighting is turned on or off for a tag tab. Turn off **Chat messages** in the plugin
+config to hide it.
+
 ## Highlight appearance
 
-The outline and fill are turned on and styled separately in the plugin config, each with its own color.
+The outline and fill are turned on and styled separately in the plugin config, each with its own color and
+transparency.
 
 | Setting | Options |
 | --- | --- |
 | Outline style | Box, Corner Brackets, Item Silhouette |
 | Outline width | 1 to 5 |
 | Fill style | Box, Background Only, Item Silhouette |
-| Fill opacity | 0 to 255 |
 
 ## Item rules
 
-Right-click an item in the side panel, or in a highlighted layout in the bank under **Diff check**, to:
+Right-click an item in the side panel, or in a highlighted layout in the bank under **Diff rules**, to:
 
 - accept any variation of the item, such as another charge or dose
 - require at least or at most a number of doses or charges, for items whose name ends in one, such as
