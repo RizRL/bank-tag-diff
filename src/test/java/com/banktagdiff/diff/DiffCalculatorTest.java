@@ -1,12 +1,8 @@
-package com.banktagdiff;
+package com.banktagdiff.diff;
 
-import com.banktagdiff.DiffCalculator;
-import com.banktagdiff.Doses;
-import com.banktagdiff.GearSlot;
-import com.banktagdiff.ItemRule;
-import com.banktagdiff.LayoutRules;
-import com.banktagdiff.LayoutSlots;
-import com.banktagdiff.QuantityCompare;
+import com.banktagdiff.rules.ItemRule;
+import com.banktagdiff.rules.LayoutRules;
+import com.banktagdiff.rules.QuantityCompare;
 import com.google.gson.Gson;
 import java.util.Collections;
 import java.util.HashMap;

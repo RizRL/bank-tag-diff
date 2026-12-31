@@ -1,5 +1,6 @@
-package com.banktagdiff;
+package com.banktagdiff.rules;
 
+import com.banktagdiff.BankTagDiffConfig;
 import com.google.gson.Gson;
 import com.google.gson.JsonParseException;
 import java.util.HashSet;
@@ -17,22 +18,15 @@ import net.runelite.client.config.ConfigManager;
 import net.runelite.client.util.Text;
 
 /**
- * Persists the settings of each tag tab's layout, as one JSON config value per
- * layout. Keeping them in the config means
- * that they belong to the RuneLite profile and are carried by its cloud sync,
- * as Bank Tags' own layouts are.
+ * Persists the settings of each tag tab's layout, as one JSON config value per layout. Keeping them in the config means
+ * that they belong to the RuneLite profile and are carried by its cloud sync, as Bank Tags' own layouts are.
  * <p>
  * Only used on the client thread.
  */
 @Slf4j
 @Singleton
-class RuleStore {
+public class RuleStore {
 	private static final String RULES_PREFIX = "rules_";
-	/**
-	 * Config key which listed the highlighted tabs, before each layout's settings
-	 * held that.
-	 */
-	private static final String OLD_ENABLED_TABS = "enabledTabs";
 
 	@Inject
 	private ConfigManager configManager;
@@ -50,24 +44,21 @@ class RuleStore {
 	private volatile long profileId;
 
 	/** To be called at start up and after each profile switch. */
-	void loadProfile() {
+	public void loadProfile() {
 		profileId = configManager.getProfile().getId();
-		migrateEnabledTabs();
 	}
 
-	/**
-	 * @return false during a switch to another profile, until it has been loaded
-	 */
-	boolean isCurrentProfile() {
+	/** @return false during a switch to another profile, until it has been loaded */
+	public boolean isCurrentProfile() {
 		return configManager.getProfile().getId() == profileId;
 	}
 
-	boolean isEnabled(String tag) {
+	public boolean isEnabled(String tag) {
 		return get(tag).isEnabled();
 	}
 
 	/** @return the settings of a tag tab, as a new object each time */
-	LayoutRules get(String tag) {
+	public LayoutRules get(String tag) {
 		String json = configManager.getConfiguration(BankTagDiffConfig.GROUP, key(tag));
 		if (json != null) {
 			try {
@@ -83,14 +74,14 @@ class RuleStore {
 	}
 
 	/** Applies a change to the settings of a tag tab and saves them. */
-	void update(String tag, Consumer<LayoutRules> change) {
+	public void update(String tag, Consumer<LayoutRules> change) {
 		LayoutRules rules = get(tag);
 		change.accept(rules);
 		save(tag, rules);
 	}
 
 	/** Turns highlighting on or off for a tag tab, and says so in the chat if wanted. */
-	void setEnabled(String tag, boolean enabled) {
+	public void setEnabled(String tag, boolean enabled) {
 		update(tag, rules -> rules.setEnabled(enabled));
 
 		if (config.chatMessages()) {
@@ -101,35 +92,21 @@ class RuleStore {
 		}
 	}
 
-	void updateItem(String tag, int itemId, Consumer<ItemRule> change) {
-		update(tag, rules -> {
-			ItemRule rule = rules.getItems().computeIfAbsent(itemId, id -> new ItemRule());
-			change.accept(rule);
-			if (rule.isDefault()) {
-				rules.getItems().remove(itemId);
-			}
-		});
+	public void updateItem(String tag, int itemId, Consumer<ItemRule> change) {
+		update(tag, rules -> changeItem(rules, itemId, change));
 	}
 
-	/**
-	 * Choosing what the tag tab already does removes the item's override, so that
-	 * it follows the tab again.
-	 */
-	void setCarried(String tag, int itemId, boolean carried) {
-		update(tag, rules -> {
-			ItemRule rule = rules.getItems().computeIfAbsent(itemId, id -> new ItemRule());
-			rule.setCarried(carried == rules.isGearInInventory() ? null : carried);
-			if (rule.isDefault()) {
-				rules.getItems().remove(itemId);
-			}
-		});
+	/** Choosing what the tag tab already does removes the item's override, so that it follows the tab again. */
+	public void setCarried(String tag, int itemId, boolean carried) {
+		update(tag, rules -> changeItem(rules, itemId,
+				rule -> rule.setCarried(carried == rules.isGearInInventory() ? null : carried)));
 	}
 
-	void clearItem(String tag, int itemId) {
+	public void clearItem(String tag, int itemId) {
 		update(tag, rules -> rules.getItems().remove(itemId));
 	}
 
-	void setIgnored(String tag, int position, boolean ignored) {
+	public void setIgnored(String tag, int position, boolean ignored) {
 		update(tag, rules -> {
 			if (ignored) {
 				rules.getIgnoredPositions().add(position);
@@ -140,7 +117,7 @@ class RuleStore {
 	}
 
 	/** Drops settings which no longer apply to the saved layout. */
-	void prune(String tag, int[] layout, IntUnaryOperator canonicalize) {
+	public void prune(String tag, int[] layout, IntUnaryOperator canonicalize) {
 		LayoutRules rules = get(tag);
 		if (rules.prune(layout, canonicalize)) {
 			save(tag, rules);
@@ -148,11 +125,10 @@ class RuleStore {
 	}
 
 	/**
-	 * Follows Bank Tags renaming or deleting a tag tab, going by how its list of
-	 * tabs changed. Bank Tags does either to
+	 * Follows Bank Tags renaming or deleting a tag tab, going by how its list of tabs changed. Bank Tags does either to
 	 * one tab at a time, so any other change is left alone.
 	 */
-	void onTabsChanged(String oldTabs, String newTabs) {
+	public void onTabsChanged(String oldTabs, String newTabs) {
 		if (oldTabs == null || newTabs == null) {
 			return;
 		}
@@ -170,8 +146,7 @@ class RuleStore {
 		String oldName = removed.iterator().next();
 		String json = configManager.getConfiguration(BankTagDiffConfig.GROUP, key(oldName));
 		if (json == null) {
-			// nothing to move, and anything under the new name may have arrived with it
-			// from another computer
+			// nothing to move, and anything under the new name may have arrived with it from another computer
 			return;
 		}
 
@@ -189,11 +164,12 @@ class RuleStore {
 		}
 	}
 
-	private void migrateEnabledTabs() {
-		String enabled = configManager.getConfiguration(BankTagDiffConfig.GROUP, OLD_ENABLED_TABS);
-		if (enabled != null) {
-			tabs(enabled).forEach(tag -> update(tag, rules -> rules.setEnabled(true)));
-			configManager.unsetConfiguration(BankTagDiffConfig.GROUP, OLD_ENABLED_TABS);
+	/** Changes the rule of one item, creating it if needed and dropping it if it no longer does anything. */
+	private static void changeItem(LayoutRules rules, int itemId, Consumer<ItemRule> change) {
+		ItemRule rule = rules.getItems().computeIfAbsent(itemId, id -> new ItemRule());
+		change.accept(rule);
+		if (rule.isDefault()) {
+			rules.getItems().remove(itemId);
 		}
 	}
 

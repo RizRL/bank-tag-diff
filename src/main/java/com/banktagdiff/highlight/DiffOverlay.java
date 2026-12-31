@@ -1,5 +1,7 @@
-package com.banktagdiff;
+package com.banktagdiff.highlight;
 
+import com.banktagdiff.BankTagDiffConfig;
+import com.banktagdiff.BankTagDiffPlugin;
 import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Graphics2D;
@@ -10,7 +12,7 @@ import net.runelite.api.widgets.Widget;
 import net.runelite.api.widgets.WidgetItem;
 import net.runelite.client.ui.overlay.WidgetItemOverlay;
 
-class DiffOverlay extends WidgetItemOverlay {
+public class DiffOverlay extends WidgetItemOverlay {
 	/** Longest arm of a corner bracket. */
 	private static final int CORNER_LENGTH = 8;
 
@@ -76,10 +78,7 @@ class DiffOverlay extends WidgetItemOverlay {
 		}
 	}
 
-	/**
-	 * Draws the arms as rectangles which do not overlap, so that a translucent
-	 * color stays even.
-	 */
+	/** Draws the arms as rectangles which do not overlap, so that a translucent color stays even. */
 	private static void corners(Graphics2D graphics, Rectangle bounds, int width) {
 		int length = Math.min(CORNER_LENGTH, Math.min(bounds.width, bounds.height) / 3);
 		int right = bounds.x + bounds.width;

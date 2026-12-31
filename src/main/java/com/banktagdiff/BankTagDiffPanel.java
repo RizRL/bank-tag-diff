@@ -1,5 +1,12 @@
 package com.banktagdiff;
 
+import com.banktagdiff.diff.LayoutSlots;
+import com.banktagdiff.rules.ItemRule;
+import com.banktagdiff.rules.LayoutRules;
+import com.banktagdiff.rules.QuantityCompare;
+import com.banktagdiff.rules.RuleStore;
+import com.banktagdiff.ui.LayoutView;
+import com.banktagdiff.ui.SlotLabel;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
@@ -10,7 +17,6 @@ import java.awt.GridBagLayout;
 import java.awt.Insets;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
-import java.text.ParseException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
@@ -34,20 +40,16 @@ import net.runelite.client.ui.ColorScheme;
 import net.runelite.client.ui.FontManager;
 import net.runelite.client.ui.PluginPanel;
 import net.runelite.client.ui.components.PluginErrorPanel;
-import net.runelite.client.util.QuantityFormatter;
 
 /**
- * Side panel which shows the equipment and inventory of the open tag tab's
- * layout, and edits its settings. Changes are
+ * Side panel which shows the equipment and inventory of the open tag tab's layout, and edits its settings. Changes are
  * saved on the client thread; the plugin then hands back a new view.
  */
 class BankTagDiffPanel extends PluginPanel {
-	private static final int ROW_WIDTH = 8;
-	private static final int ROWS = 7;
 	private static final int EQUIPMENT_ROWS = 5;
 	private static final int EQUIPMENT_COLUMNS = 3;
-	private static final int INVENTORY_COLUMN = 4;
 	private static final Dimension ICON_SIZE = new Dimension(36, 32);
+	private static final String ANYWHERE_SYMBOL = "\u2194";
 	// the RuneScape fonts lack some of the marker symbols, so those use another
 	private static final String HELP = "<html>Left-click a slot to ignore or stop ignoring it.<br>"
 			+ "Right-click an item to change its rules.<br><br>"
@@ -73,9 +75,7 @@ class BankTagDiffPanel extends PluginPanel {
 		display(null);
 	}
 
-	/**
-	 * @param view the open tag tab, or null if none is open
-	 */
+	/** @param view the open tag tab, or null if none is open */
 	void display(LayoutView view) {
 		content.removeAll();
 		if (view == null) {
@@ -128,7 +128,8 @@ class BankTagDiffPanel extends PluginPanel {
 		addRow(title("Gear"));
 		addRow(grid(view, 0, EQUIPMENT_COLUMNS, EQUIPMENT_ROWS, !rules.isCheckEquipment()));
 		addRow(title("Inventory"));
-		addRow(grid(view, INVENTORY_COLUMN, ROW_WIDTH - INVENTORY_COLUMN, ROWS, !rules.isCheckInventory()));
+		addRow(grid(view, LayoutSlots.INVENTORY_COLUMN, LayoutSlots.INVENTORY_WIDTH, LayoutSlots.INVENTORY_ROWS,
+				!rules.isCheckInventory()));
 	}
 
 	private void addRow(JComponent component) {
@@ -202,7 +203,7 @@ class BankTagDiffPanel extends PluginPanel {
 
 		for (int row = 0; row < rows; ++row) {
 			for (int column = 0; column < columns; ++column) {
-				int position = row * ROW_WIDTH + firstColumn + column;
+				int position = row * LayoutSlots.ROW_WIDTH + firstColumn + column;
 				if (LayoutSlots.isMapped(position)) {
 					constraints.gridx = column;
 					constraints.gridy = row;
@@ -217,30 +218,12 @@ class BankTagDiffPanel extends PluginPanel {
 	private SlotLabel slot(LayoutView view, int position, boolean unchecked) {
 		LayoutView.SlotItem item = view.getItems().get(position);
 		boolean ignored = view.getRules().getIgnoredPositions().contains(position);
-		ItemRule rule = item == null ? null : view.getRules().getItems().get(item.getItemId());
+		// an empty slot has no rule, so use a blank one
+		ItemRule rule = item == null ? new ItemRule()
+				: view.getRules().getItems().getOrDefault(item.getItemId(), new ItemRule());
 
-		String marker = "";
 		List<String> notes = new ArrayList<>();
-		if (rule != null && rule.isVariations()) {
-			marker += "*";
-			notes.add("any variation");
-		}
-		if (rule != null && rule.getDoseCompare() != null) {
-			marker += rule.getDoseCompare().getSymbol() + rule.getDoses();
-			notes.add("doses " + rule.getDoseCompare().getLabel() + " " + rule.getDoses());
-		}
-		if (rule != null && rule.getCompare() != null) {
-			marker += rule.getCompare().getSymbol();
-			notes.add("stack " + rule.getCompare().getLabel() + " " + rule.getQuantity());
-		}
-		if (rule != null && rule.isAnySlot() && LayoutSlots.isInventoryPosition(position)) {
-			marker += "\u2194";
-			notes.add("anywhere in inventory");
-		}
-		if (rule != null && rule.getCarried() != null && !LayoutSlots.isInventoryPosition(position)) {
-			marker += rule.getCarried() ? "\u2194" : "!";
-			notes.add(rule.getCarried() ? "may be in inventory" : "must be worn");
-		}
+		String marker = describeRule(rule, position, notes);
 		if (ignored) {
 			notes.add("ignored");
 		}
@@ -251,32 +234,69 @@ class BankTagDiffPanel extends PluginPanel {
 			label.setToolTipText(
 					notes.isEmpty() ? item.getName() : item.getName() + " (" + String.join(", ", notes) + ")");
 		}
-		// an empty slot is never highlighted, so it only needs a menu to undo an
-		// earlier ignore
+		// an empty slot is never highlighted, so it only needs a menu to undo an earlier ignore
 		if (item != null || ignored) {
 			label.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
 			label.setComponentPopupMenu(menu(view, position, item, rule, ignored));
-			label.addMouseListener(new MouseAdapter() {
-				@Override
-				public void mouseEntered(MouseEvent e) {
-					label.setBackground(ColorScheme.DARKER_GRAY_HOVER_COLOR);
-				}
-
-				@Override
-				public void mouseExited(MouseEvent e) {
-					label.setBackground(ColorScheme.DARKER_GRAY_COLOR);
-				}
-
-				@Override
-				public void mousePressed(MouseEvent e) {
-					// a popup trigger can be a left click, such as with control on macOS
-					if (SwingUtilities.isLeftMouseButton(e) && !e.isPopupTrigger()) {
-						clientThread.invoke(() -> ruleStore.setIgnored(view.getTag(), position, !ignored));
-					}
-				}
-			});
+			label.addMouseListener(slotMouseListener(label,
+					() -> ruleStore.setIgnored(view.getTag(), position, !ignored)));
 		}
 		return label;
+	}
+
+	/**
+	 * Describes what a rule changes about the slot at a position.
+	 *
+	 * @param notes receives a description of each change, for the tooltip
+	 * @return the symbols to draw on the slot
+	 */
+	private static String describeRule(ItemRule rule, int position, List<String> notes) {
+		boolean inventory = LayoutSlots.isInventoryPosition(position);
+		String marker = "";
+		if (rule.isVariations()) {
+			marker += "*";
+			notes.add("any variation");
+		}
+		if (rule.getDoseCompare() != null) {
+			marker += rule.getDoseCompare().getSymbol() + rule.getDoses();
+			notes.add("doses " + rule.getDoseCompare().getLabel() + " " + rule.getDoses());
+		}
+		if (rule.getCompare() != null) {
+			marker += rule.getCompare().getSymbol();
+			notes.add("stack " + rule.getCompare().getLabel() + " " + rule.getQuantity());
+		}
+		if (rule.isAnySlot() && inventory) {
+			marker += ANYWHERE_SYMBOL;
+			notes.add("anywhere in inventory");
+		}
+		if (rule.getCarried() != null && !inventory) {
+			marker += rule.getCarried() ? ANYWHERE_SYMBOL : "!";
+			notes.add(rule.getCarried() ? "may be in inventory" : "must be worn");
+		}
+		return marker;
+	}
+
+	/** Highlights a slot under the mouse, and runs an action on the client thread when it is left-clicked. */
+	private MouseAdapter slotMouseListener(SlotLabel label, Runnable leftClick) {
+		return new MouseAdapter() {
+			@Override
+			public void mouseEntered(MouseEvent e) {
+				label.setBackground(ColorScheme.DARKER_GRAY_HOVER_COLOR);
+			}
+
+			@Override
+			public void mouseExited(MouseEvent e) {
+				label.setBackground(ColorScheme.DARKER_GRAY_COLOR);
+			}
+
+			@Override
+			public void mousePressed(MouseEvent e) {
+				// a popup trigger can be a left click, such as with control on macOS
+				if (SwingUtilities.isLeftMouseButton(e) && !e.isPopupTrigger()) {
+					clientThread.invoke(leftClick);
+				}
+			}
+		};
 	}
 
 	private JPopupMenu menu(LayoutView view, int position, LayoutView.SlotItem item, ItemRule rule, boolean ignored) {
@@ -286,7 +306,7 @@ class BankTagDiffPanel extends PluginPanel {
 		if (item != null) {
 			int itemId = item.getItemId();
 			JCheckBoxMenuItem variations = new JCheckBoxMenuItem("Match variations",
-					rule != null && rule.isVariations());
+					rule.isVariations());
 			variations.addActionListener(e -> {
 				boolean value = variations.isSelected();
 				clientThread.invoke(() -> ruleStore.updateItem(tag, itemId, r -> r.setVariations(value)));
@@ -294,10 +314,8 @@ class BankTagDiffPanel extends PluginPanel {
 			menu.add(variations);
 
 			if (item.isDosed()) {
-				for (QuantityCompare compare : new QuantityCompare[] { QuantityCompare.AT_LEAST,
-						QuantityCompare.AT_MOST }) {
-					String current = rule != null && rule.getDoseCompare() == compare ? " (" + rule.getDoses() + ")"
-							: "";
+				for (QuantityCompare compare : QuantityCompare.FOR_DOSES) {
+					String current = rule.getDoseCompare() == compare ? " (" + rule.getDoses() + ")" : "";
 					JMenuItem option = new JMenuItem("Doses " + compare.getLabel() + current + "...");
 					option.addActionListener(e -> promptNumber(
 							"Highlight " + item.getName() + " unless the doses are " + compare.getLabel() + ":",
@@ -308,7 +326,7 @@ class BankTagDiffPanel extends PluginPanel {
 
 			if (LayoutSlots.isInventoryPosition(position)) {
 				JCheckBoxMenuItem anySlot = new JCheckBoxMenuItem("Anywhere in inventory",
-						rule != null && rule.isAnySlot());
+						rule.isAnySlot());
 				anySlot.addActionListener(e -> {
 					boolean value = anySlot.isSelected();
 					clientThread.invoke(() -> ruleStore.updateItem(tag, itemId, r -> r.setAnySlot(value)));
@@ -326,7 +344,7 @@ class BankTagDiffPanel extends PluginPanel {
 
 			if (item.isStackable()) {
 				for (QuantityCompare compare : QuantityCompare.values()) {
-					String current = rule != null && rule.getCompare() == compare ? " (" + rule.getQuantity() + ")" : "";
+					String current = rule.getCompare() == compare ? " (" + rule.getQuantity() + ")" : "";
 					JMenuItem option = new JMenuItem("Stack " + compare.getLabel() + current + "...");
 					option.addActionListener(e -> promptNumber(
 							"Highlight " + item.getName() + " unless the stack is " + compare.getLabel() + ":",
@@ -335,7 +353,7 @@ class BankTagDiffPanel extends PluginPanel {
 				}
 			}
 
-			if (rule != null) {
+			if (!rule.isDefault()) {
 				JMenuItem clear = new JMenuItem("Clear item rule");
 				clear.addActionListener(e -> clientThread.invoke(() -> ruleStore.clearItem(tag, itemId)));
 				menu.add(clear);
@@ -352,9 +370,7 @@ class BankTagDiffPanel extends PluginPanel {
 		return menu;
 	}
 
-	/**
-	 * @param save run on the client thread with the number entered
-	 */
+	/** @param save run on the client thread with the number entered */
 	private void promptNumber(String message, IntConsumer save) {
 		String input = JOptionPane.showInputDialog(this, message, "Bank Tag Diff",
 				JOptionPane.PLAIN_MESSAGE);
@@ -362,16 +378,7 @@ class BankTagDiffPanel extends PluginPanel {
 			return;
 		}
 
-		long number;
-		try {
-			number = QuantityFormatter.parseQuantity(input.trim());
-		} catch (ParseException e) {
-			return;
-		}
-
-		if (number >= 0) {
-			int value = (int) Math.min(number, Integer.MAX_VALUE);
-			clientThread.invoke(() -> save.accept(value));
-		}
+		QuantityCompare.parseQuantity(input)
+				.ifPresent(value -> clientThread.invoke(() -> save.accept(value)));
 	}
 }

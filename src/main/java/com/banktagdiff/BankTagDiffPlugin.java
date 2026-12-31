@@ -1,5 +1,13 @@
 package com.banktagdiff;
 
+import com.banktagdiff.diff.DiffCalculator;
+import com.banktagdiff.diff.Doses;
+import com.banktagdiff.diff.LayoutSlots;
+import com.banktagdiff.highlight.DiffOverlay;
+import com.banktagdiff.rules.LayoutRules;
+import com.banktagdiff.rules.RuleStore;
+import com.banktagdiff.ui.DiffMenu;
+import com.banktagdiff.ui.LayoutView;
 import com.google.inject.Provides;
 import java.awt.BasicStroke;
 import java.awt.Color;
@@ -83,18 +91,12 @@ public class BankTagDiffPlugin extends Plugin {
 	@Inject
 	private DiffOverlay overlay;
 
-	/**
-	 * Positions in the open layout to highlight. Updated on events so that the
-	 * overlay only has to look them up.
-	 */
+	/** Positions in the open layout to highlight. Updated on events so that the overlay only has to look them up. */
 	@Getter
 	private Set<Integer> mismatches = Collections.emptySet();
 
 	private BankTagDiffPanel panel;
-	/**
-	 * Null while the plugin is stopped. Only used on the Swing thread, like the
-	 * flag below.
-	 */
+	/** Null while the plugin is stopped. Only used on the Swing thread, like the flag below. */
 	private NavigationButton navigationButton;
 	private boolean navigationShown;
 	/** The view last given to the panel. Only used on the client thread. */
@@ -146,8 +148,7 @@ public class BankTagDiffPlugin extends Plugin {
 	@Subscribe
 	public void onConfigChanged(ConfigChanged event) {
 		boolean bankTags = BankTagsPlugin.CONFIG_GROUP.equals(event.getGroup());
-		// a profile switch also changes the tab list, but must not move or delete any
-		// settings
+		// a profile switch also changes the tab list, but must not move or delete any settings
 		if (bankTags && BankTagsPlugin.TAG_TABS_CONFIG.equals(event.getKey()) && ruleStore.isCurrentProfile()) {
 			clientThread.invoke(() -> ruleStore.onTabsChanged(event.getOldValue(), event.getNewValue()));
 		}
@@ -244,8 +245,7 @@ public class BankTagDiffPlugin extends Plugin {
 	}
 
 	/**
-	 * Matches the settings to the layout as saved by Bank Tags, rather than to the
-	 * open layout, which may be an auto
+	 * Matches the settings to the layout as saved by Bank Tags, rather than to the open layout, which may be an auto
 	 * layout the player has yet to keep.
 	 */
 	private void pruneRules(String tag) {

@@ -1,6 +1,12 @@
-package com.banktagdiff;
+package com.banktagdiff.ui;
 
-import java.text.ParseException;
+import com.banktagdiff.BankTagDiffConfig;
+import com.banktagdiff.diff.Doses;
+import com.banktagdiff.diff.LayoutSlots;
+import com.banktagdiff.rules.ItemRule;
+import com.banktagdiff.rules.LayoutRules;
+import com.banktagdiff.rules.QuantityCompare;
+import com.banktagdiff.rules.RuleStore;
 import java.util.function.Consumer;
 import java.util.function.IntConsumer;
 import javax.inject.Inject;
@@ -18,16 +24,13 @@ import net.runelite.client.game.ItemManager;
 import net.runelite.client.game.chatbox.ChatboxPanelManager;
 import net.runelite.client.plugins.banktags.BankTagsService;
 import net.runelite.client.plugins.banktags.tabs.Layout;
-import net.runelite.client.util.QuantityFormatter;
 import net.runelite.client.util.Text;
 
 /**
- * The right-click options on tag tabs and on the items of a highlighted layout.
- * These only change this plugin's
- * config.
+ * The right-click options on tag tabs and on the items of a highlighted layout. These only change this plugin's config.
  */
 @Singleton
-class DiffMenu {
+public class DiffMenu {
 	/** Option the core Bank Tags plugin puts on tag tabs which have a layout. */
 	private static final String DISABLE_LAYOUT = "Disable layout";
 	private static final String EXAMINE = "Examine";
@@ -53,7 +56,7 @@ class DiffMenu {
 	@Inject
 	private BankTagDiffConfig config;
 
-	void onMenuEntryAdded(MenuEntryAdded event) {
+	public void onMenuEntryAdded(MenuEntryAdded event) {
 		if (event.getActionParam1() != InterfaceID.Bankmain.ITEMS_CONTAINER
 				|| !DISABLE_LAYOUT.equals(event.getOption())
 				|| !menuAllowed()) {
@@ -70,7 +73,7 @@ class DiffMenu {
 				.onClick(e -> ruleStore.setEnabled(tag, !enabled));
 	}
 
-	void onMenuOpened(MenuOpened event) {
+	public void onMenuOpened(MenuOpened event) {
 		String tag = bankTagsService.getActiveTag();
 		Layout layout = bankTagsService.getActiveLayout();
 		if (tag == null || layout == null || !ruleStore.isEnabled(tag) || !menuAllowed()) {
@@ -125,8 +128,7 @@ class DiffMenu {
 				() -> ruleStore.updateItem(tag, itemId, r -> r.setVariations(!r.isVariations())));
 
 		if (Doses.of(itemManager.getItemComposition(itemId).getName()) != -1) {
-			for (QuantityCompare compare : new QuantityCompare[] { QuantityCompare.AT_LEAST,
-					QuantityCompare.AT_MOST }) {
+			for (QuantityCompare compare : QuantityCompare.FOR_DOSES) {
 				String current = rule.getDoseCompare() == compare ? " (" + rule.getDoses() + ")" : "";
 				addOption(menu, "Doses " + compare.getLabel() + current,
 						() -> promptNumber(itemId, "the doses are " + compare.getLabel(),
@@ -161,8 +163,7 @@ class DiffMenu {
 	}
 
 	private static void addOption(Menu menu, String option, Runnable action) {
-		// inserting at 0 lists the options from top to bottom in the order they are
-		// added
+		// inserting at 0 lists the options from top to bottom in the order they are added
 		menu.createMenuEntry(0)
 				.setOption(option)
 				.setType(MenuAction.RUNELITE)
@@ -177,15 +178,8 @@ class DiffMenu {
 		String name = itemManager.getItemComposition(itemId).getName();
 		chatboxPanelManager.openTextInput("Highlight " + name + " unless " + condition + ":")
 				.addCharValidator(c -> "0123456789kmb".indexOf(Character.toLowerCase(c)) != -1)
-				.onDone((Consumer<String>) input -> clientThread.invoke(() -> {
-					long number;
-					try {
-						number = QuantityFormatter.parseQuantity(input);
-					} catch (ParseException e) {
-						return;
-					}
-					save.accept((int) Math.min(number, Integer.MAX_VALUE));
-				}))
+				.onDone((Consumer<String>) input -> clientThread.invoke(
+						() -> QuantityCompare.parseQuantity(input).ifPresent(save)))
 				.build();
 	}
 }

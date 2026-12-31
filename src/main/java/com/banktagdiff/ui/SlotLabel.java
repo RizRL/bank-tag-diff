@@ -1,4 +1,4 @@
-package com.banktagdiff;
+package com.banktagdiff.ui;
 
 import java.awt.Color;
 import java.awt.Dimension;
@@ -12,10 +12,9 @@ import javax.swing.SwingConstants;
 import net.runelite.client.ui.ColorScheme;
 
 /**
- * One slot of the layout viewer: the item, its rule marker, and whether it is
- * compared at all.
+ * One slot of the layout viewer: the item, its rule marker, and whether it is compared at all.
  */
-class SlotLabel extends JLabel {
+public class SlotLabel extends JLabel {
 	private static final Dimension SIZE = new Dimension(42, 38);
 	private static final Font MARKER_FONT = new Font(Font.DIALOG, Font.BOLD, 14);
 	private static final Color VEIL = new Color(0, 0, 0, 160);
@@ -27,10 +26,9 @@ class SlotLabel extends JLabel {
 	/**
 	 * @param marker    drawn in the bottom right corner
 	 * @param ignored   whether this slot is ignored
-	 * @param unchecked whether the whole section this slot belongs to is not
-	 *                  compared
+	 * @param unchecked whether the whole section this slot belongs to is not compared
 	 */
-	SlotLabel(String marker, boolean ignored, boolean unchecked) {
+	public SlotLabel(String marker, boolean ignored, boolean unchecked) {
 		this.marker = marker;
 		this.ignored = ignored;
 		this.unchecked = unchecked;

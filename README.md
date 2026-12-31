@@ -37,8 +37,8 @@ Ignored slots are dimmed and struck through.
 The side panel button can be hidden with **Show side panel button** in the plugin config. Highlighting and item rules
 are still available from the right-click menus, but the equipment and inventory checks can only be changed in the panel.
 
-To keep the bank's right-click menus short, turn on **Shift right-click for options** in the plugin config. This
-plugin's options there then only appear while shift is held.
+To keep the bank's right-click menus short, this plugin's options there only appear while shift is held. Turn off
+**Shift right-click for options** in the plugin config to always show them.
 
 A chat message confirms when highlighting is turned on or off for a tag tab. Turn off **Chat messages** in the plugin
 config to hide it.
@@ -69,7 +69,8 @@ Right-click an item in the side panel, or in a highlighted layout in the bank un
 - ignore that slot
 
 Section checks, **Gear may be in inventory** and ignored slots are saved per tag tab. With that option on, an
-inventory item counts for either an inventory slot or a gear slot, not both. Item rules apply to every copy of the item in that tag tab. Noted items count as the unnoted item.
+inventory item counts for either an inventory slot or a gear slot, not both. Item rules apply to every copy of the item
+in that tag tab. Noted items count as the unnoted item.
 
 ## Saved settings
 

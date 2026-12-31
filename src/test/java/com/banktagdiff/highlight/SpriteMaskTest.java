@@ -1,8 +1,6 @@
-package com.banktagdiff;
+package com.banktagdiff.highlight;
 
 import org.junit.Test;
-
-import com.banktagdiff.SpriteMask;
 
 import static org.junit.Assert.assertArrayEquals;
 

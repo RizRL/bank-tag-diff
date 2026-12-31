@@ -1,5 +1,7 @@
 package com.banktagdiff;
 
+import com.banktagdiff.highlight.FillStyle;
+import com.banktagdiff.highlight.OutlineStyle;
 import java.awt.Color;
 import net.runelite.client.config.Alpha;
 import net.runelite.client.config.Config;

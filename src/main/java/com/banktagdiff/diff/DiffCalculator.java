@@ -1,5 +1,7 @@
-package com.banktagdiff;
+package com.banktagdiff.diff;
 
+import com.banktagdiff.rules.ItemRule;
+import com.banktagdiff.rules.LayoutRules;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
@@ -13,14 +15,18 @@ import net.runelite.api.Item;
 import net.runelite.api.gameval.ItemID;
 
 /**
- * Finds the layout positions whose item is not in the matching equipment or
- * inventory slot. Items which the rules allow
- * to be elsewhere in the inventory are only highlighted if they are not there
- * either.
+ * Finds the layout positions whose item is not in the matching equipment or inventory slot. Items which the rules allow
+ * to be elsewhere in the inventory are only highlighted if they are not there either.
  */
 @Builder
-class DiffCalculator {
+public class DiffCalculator {
 	private static final Item[] NO_ITEMS = new Item[0];
+	/** Owner of an inventory slot which no claim counts for yet. */
+	private static final int FREE = -1;
+	/** Owner of an inventory slot which already matches its own layout slot. */
+	private static final int TAKEN = -2;
+	/** Home of a claim for gear, which has no matching inventory slot. */
+	private static final int NO_HOME = -1;
 
 	/** Item id at a layout position, or -1. */
 	private final IntUnaryOperator layout;
@@ -38,7 +44,7 @@ class DiffCalculator {
 		int position;
 		/** Canonical item id. */
 		int wanted;
-		/** The inventory slot matching the position, or -1 for gear. */
+		/** The inventory slot matching the position, or NO_HOME. */
 		int home;
 	}
 
@@ -46,20 +52,18 @@ class DiffCalculator {
 	 * @param equipment worn items, or null if nothing is worn
 	 * @param inventory inventory items, or null if the inventory is empty
 	 */
-	Set<Integer> mismatches(Item[] equipment, Item[] inventory) {
+	public Set<Integer> mismatches(Item[] equipment, Item[] inventory) {
 		Set<Integer> mismatches = new HashSet<>();
 		Item[] held = inventory == null ? NO_ITEMS : inventory;
-		// the claim each inventory slot counts for, -1 if free, or -2 if taken by its
-		// own layout slot
+		// the index of the claim each inventory slot counts for, or FREE or TAKEN
 		int[] owners = new int[LayoutSlots.INVENTORY_SIZE];
-		Arrays.fill(owners, -1);
+		Arrays.fill(owners, FREE);
 		List<Claim> claims = new ArrayList<>();
 
 		if (rules.isCheckInventory()) {
 			checkInventory(held, owners, claims, mismatches);
 		}
-		// gear claims after the inventory, so that an item the inventory layout needs
-		// is not counted as gear
+		// gear claims after the inventory, so that an item the inventory layout needs is not counted as gear
 		if (rules.isCheckEquipment()) {
 			checkEquipment(equipment == null ? NO_ITEMS : equipment, claims, mismatches);
 		}
@@ -85,14 +89,13 @@ class DiffCalculator {
 			if (rule != null && rule.isAnySlot()) {
 				claims.add(new Claim(position, wanted, slot));
 			} else if (matches(wanted, held, slot)) {
-				owners[slot] = -2;
+				owners[slot] = TAKEN;
 			} else {
 				mismatches.add(position);
 			}
 		}
 
-		// items already in their own slot claim first, so that a shortage highlights
-		// the slots which are not filled
+		// items already in their own slot claim first, so that a shortage highlights the slots which are not filled
 		claims.sort(Comparator.comparing(claim -> !matches(claim.getWanted(), held, claim.getHome())));
 	}
 
@@ -105,7 +108,7 @@ class DiffCalculator {
 			}
 
 			if (rules.mayBeCarried(wanted)) {
-				claims.add(new Claim(position, wanted, -1));
+				claims.add(new Claim(position, wanted, NO_HOME));
 			} else {
 				mismatches.add(position);
 			}
@@ -113,10 +116,8 @@ class DiffCalculator {
 	}
 
 	/**
-	 * Finds an inventory item for a claim, so that each held item counts once.
-	 * Earlier claims are moved to other items
-	 * where that makes room, as variation and dose rules let layout items accept
-	 * overlapping sets.
+	 * Finds an inventory item for a claim, so that each held item counts once. Earlier claims are moved to other items
+	 * where that makes room, as variation and dose rules let layout items accept overlapping sets.
 	 */
 	private boolean claim(int index, List<Claim> claims, Item[] held, int[] owners, boolean[] visited) {
 		Claim claim = claims.get(index);
@@ -124,12 +125,12 @@ class DiffCalculator {
 		// the matching slot is tried first, then the rest in order
 		for (int i = -1; i < owners.length; ++i) {
 			int slot = i == -1 ? claim.getHome() : i;
-			if (slot == -1 || visited[slot] || owners[slot] == -2 || !matches(claim.getWanted(), held, slot)) {
+			if (slot == NO_HOME || visited[slot] || owners[slot] == TAKEN || !matches(claim.getWanted(), held, slot)) {
 				continue;
 			}
 
 			visited[slot] = true;
-			if (owners[slot] == -1 || claim(owners[slot], claims, held, owners, visited)) {
+			if (owners[slot] == FREE || claim(owners[slot], claims, held, owners, visited)) {
 				owners[slot] = index;
 				return true;
 			}
@@ -137,10 +138,7 @@ class DiffCalculator {
 		return false;
 	}
 
-	/**
-	 * @return the canonical id of the item to compare at a position, or -1 if there
-	 *         is nothing to compare
-	 */
+	/** @return the canonical id of the item to compare at a position, or -1 if there is nothing to compare */
 	private int wantedAt(int position) {
 		int wanted = layout.applyAsInt(position);
 		if (wanted <= -1 || wanted == ItemID.BANK_FILLER || rules.getIgnoredPositions().contains(position)) {

@@ -1,4 +1,4 @@
-package com.banktagdiff;
+package com.banktagdiff.highlight;
 
 import com.google.common.cache.Cache;
 import com.google.common.cache.CacheBuilder;
@@ -11,18 +11,14 @@ import net.runelite.client.game.ItemManager;
 import net.runelite.client.util.AsyncBufferedImage;
 
 /**
- * Builds and caches the highlight images which follow the shape of an item.
- * Only used on the client thread.
+ * Builds and caches the highlight images which follow the shape of an item. Only used on the client thread.
  */
 @Singleton
 class HighlightImages {
 	@Inject
 	private ItemManager itemManager;
 
-	/**
-	 * Keyed by everything an image depends on, so that it never has to be cleared
-	 * when the config changes.
-	 */
+	/** Keyed by everything an image depends on, so that it never has to be cleared when the config changes. */
 	private final Cache<List<Object>, BufferedImage> images = CacheBuilder.newBuilder()
 			.maximumSize(200)
 			.build();
@@ -39,9 +35,7 @@ class HighlightImages {
 		return image;
 	}
 
-	/**
-	 * @param style either of the styles which follow the shape of the item
-	 */
+	/** @param style either of the styles which follow the shape of the item */
 	BufferedImage fill(int itemId, int quantity, FillStyle style, Color color) {
 		int argb = color.getRGB();
 		List<Object> key = List.of(itemId, quantity, style, argb);
