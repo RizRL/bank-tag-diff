@@ -20,7 +20,7 @@ layouts will give meaningless highlights.
 
 While a tag tab is open in the bank, the side panel shows the equipment and inventory of its layout. Once
 highlighting is enabled you can turn the gear or inventory check off for that tab, allow gear to be carried in the
-inventory instead of worn, and right-click an item to edit its rules.
+inventory instead of worn, left-click a slot to ignore or stop ignoring it, and right-click an item to edit its rules.
 
 A slot shows `*` when any variation is accepted, `≥` or `≤` with a number when the doses are checked, `≥`, `≤` or
 `=` alone when the stack size is checked, and `↔` when the item may be anywhere in the inventory. A gear item shows
@@ -29,6 +29,9 @@ Ignored slots are dimmed and struck through.
 
 The side panel button can be hidden with **Show side panel button** in the plugin config. Highlighting and item rules
 are still available from the right-click menus, but the equipment and inventory checks can only be changed in the panel.
+
+To keep the bank's right-click menus short, turn on **Shift right-click for options** in the plugin config. This
+plugin's options there then only appear while shift is held.
 
 ## Highlight appearance
 
@@ -52,7 +55,7 @@ Right-click an item in the side panel, or in a highlighted layout in the bank un
   slot, so three sharks in the layout need three sharks
 - let a gear item be carried in the inventory instead of worn, or require it to be worn, overriding the tab's
   **Gear may be in inventory** setting (gear items only); choosing what the tab already does removes the override
-- require a stack size of at least, at most or exactly a number
+- require a stack size of at least, at most or exactly a number (stackable items only)
 - ignore that slot
 
 Section checks, **Gear may be in inventory** and ignored slots are saved per tag tab. With that option on, an

@@ -21,6 +21,7 @@ class LayoutView {
 		/** Canonical item id. */
 		int itemId;
 		String name;
+		boolean stackable;
 
 		boolean isDosed() {
 			return Doses.of(name) != -1;

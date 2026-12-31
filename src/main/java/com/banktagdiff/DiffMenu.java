@@ -6,6 +6,7 @@ import java.util.function.IntConsumer;
 import javax.inject.Inject;
 import javax.inject.Singleton;
 import net.runelite.api.Client;
+import net.runelite.api.KeyCode;
 import net.runelite.api.Menu;
 import net.runelite.api.MenuAction;
 import net.runelite.api.MenuEntry;
@@ -29,6 +30,7 @@ import net.runelite.client.util.Text;
 class DiffMenu {
 	/** Option the core Bank Tags plugin puts on tag tabs which have a layout. */
 	private static final String DISABLE_LAYOUT = "Disable layout";
+	private static final String EXAMINE = "Examine";
 
 	@Inject
 	private Client client;
@@ -48,9 +50,13 @@ class DiffMenu {
 	@Inject
 	private RuleStore ruleStore;
 
+	@Inject
+	private BankTagDiffConfig config;
+
 	void onMenuEntryAdded(MenuEntryAdded event) {
 		if (event.getActionParam1() != InterfaceID.Bankmain.ITEMS_CONTAINER
-				|| !DISABLE_LAYOUT.equals(event.getOption())) {
+				|| !DISABLE_LAYOUT.equals(event.getOption())
+				|| !menuAllowed()) {
 			return;
 		}
 
@@ -67,28 +73,49 @@ class DiffMenu {
 	void onMenuOpened(MenuOpened event) {
 		String tag = bankTagsService.getActiveTag();
 		Layout layout = bankTagsService.getActiveLayout();
-		if (tag == null || layout == null || !ruleStore.isEnabled(tag)) {
+		if (tag == null || layout == null || !ruleStore.isEnabled(tag) || !menuAllowed()) {
 			return;
 		}
 
-		for (MenuEntry entry : event.getMenuEntries()) {
-			if (entry.getParam1() == InterfaceID.Bankmain.ITEMS) {
-				int position = entry.getParam0();
-				int itemId = layout.getItemAtPos(position);
-				if (itemId > -1 && LayoutSlots.isMapped(position)) {
-					addItemMenu(tag, position, itemManager.canonicalize(itemId), entry.getTarget());
-				}
-				return;
+		// entries are listed from the bottom of the menu upwards
+		MenuEntry[] entries = event.getMenuEntries();
+		MenuEntry item = null;
+		// just above Cancel, for an item without an Examine option
+		int index = 1;
+		for (int i = 0; i < entries.length; ++i) {
+			if (entries[i].getParam1() != InterfaceID.Bankmain.ITEMS) {
+				continue;
 			}
+
+			item = entries[i];
+			if (EXAMINE.equals(item.getOption())) {
+				// just above Examine, which leaves Bank Tags' Edit-tags above this
+				index = i + 1;
+				break;
+			}
+		}
+		if (item == null) {
+			return;
+		}
+
+		int position = item.getParam0();
+		int itemId = layout.getItemAtPos(position);
+		if (itemId > -1 && LayoutSlots.isMapped(position)) {
+			addItemMenu(index, tag, position, itemManager.canonicalize(itemId), item.getTarget());
 		}
 	}
 
-	private void addItemMenu(String tag, int position, int itemId, String target) {
+	/** Whether to add to the menu being opened, going by the shift setting. */
+	private boolean menuAllowed() {
+		return !config.shiftForMenu() || client.isKeyPressed(KeyCode.KC_SHIFT);
+	}
+
+	private void addItemMenu(int index, String tag, int position, int itemId, String target) {
 		LayoutRules rules = ruleStore.get(tag);
 		ItemRule rule = rules.getItems().getOrDefault(itemId, new ItemRule());
 		boolean ignored = rules.getIgnoredPositions().contains(position);
 
-		Menu menu = client.getMenu().createMenuEntry(1)
+		Menu menu = client.getMenu().createMenuEntry(index)
 				.setOption("Diff check")
 				.setTarget(target)
 				.setType(MenuAction.RUNELITE)
@@ -116,11 +143,13 @@ class DiffMenu {
 					() -> ruleStore.setCarried(tag, itemId, !carried));
 		}
 
-		for (QuantityCompare compare : QuantityCompare.values()) {
-			String current = rule.getCompare() == compare ? " (" + rule.getQuantity() + ")" : "";
-			addOption(menu, "Stack " + compare.getLabel() + current,
-					() -> promptNumber(itemId, "the stack is " + compare.getLabel(),
-							value -> ruleStore.updateItem(tag, itemId, r -> r.requireStack(compare, value))));
+		if (itemManager.getItemComposition(itemId).isStackable()) {
+			for (QuantityCompare compare : QuantityCompare.values()) {
+				String current = rule.getCompare() == compare ? " (" + rule.getQuantity() + ")" : "";
+				addOption(menu, "Stack " + compare.getLabel() + current,
+						() -> promptNumber(itemId, "the stack is " + compare.getLabel(),
+								value -> ruleStore.updateItem(tag, itemId, r -> r.requireStack(compare, value))));
+			}
 		}
 
 		if (!rule.isDefault()) {

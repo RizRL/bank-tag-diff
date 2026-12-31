@@ -15,6 +15,7 @@ import javax.swing.SwingUtilities;
 import lombok.Getter;
 import net.runelite.api.Client;
 import net.runelite.api.Item;
+import net.runelite.api.ItemComposition;
 import net.runelite.api.ItemContainer;
 import net.runelite.api.ScriptID;
 import net.runelite.api.events.ItemContainerChanged;
@@ -247,8 +248,9 @@ public class BankTagDiffPlugin extends Plugin {
 				int itemId = layout.getItemAtPos(position);
 				if (itemId > -1 && itemId != ItemID.BANK_FILLER && LayoutSlots.isMapped(position)) {
 					int canonical = itemManager.canonicalize(itemId);
-					String name = itemManager.getItemComposition(canonical).getName();
-					items.put(position, new LayoutView.SlotItem(canonical, name));
+					ItemComposition composition = itemManager.getItemComposition(canonical);
+					items.put(position,
+							new LayoutView.SlotItem(canonical, composition.getName(), composition.isStackable()));
 				}
 			}
 		}

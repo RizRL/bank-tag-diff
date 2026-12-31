@@ -23,6 +23,11 @@ public interface BankTagDiffConfig extends Config {
 		return true;
 	}
 
+	@ConfigItem(keyName = "shiftForMenu", name = "Shift right-click for options", description = "Only add this plugin's options to the right-click menus in the bank while shift is held", position = 0)
+	default boolean shiftForMenu() {
+		return false;
+	}
+
 	@ConfigItem(keyName = "enableOutline", name = "Enable outline", description = "Outline differing items", section = OUTLINE_SECTION, position = 0)
 	default boolean enableOutline() {
 		return true;

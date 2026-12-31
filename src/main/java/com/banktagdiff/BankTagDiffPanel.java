@@ -5,6 +5,8 @@ import java.awt.Component;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
 import java.text.ParseException;
 import java.util.ArrayList;
 import java.util.List;
@@ -21,6 +23,7 @@ import javax.swing.JMenuItem;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JPopupMenu;
+import javax.swing.SwingUtilities;
 import net.runelite.client.callback.ClientThread;
 import net.runelite.client.game.ItemManager;
 import net.runelite.client.ui.FontManager;
@@ -89,7 +92,6 @@ class BankTagDiffPanel extends PluginPanel {
 				check -> ruleStore.update(tag, r -> r.setCheckEquipment(check)));
 		checkGear.setToolTipText(
 				"Highlight gear in the layout which is not worn.");
-		checkGear.setEnabled(rules.isGearInInventory());
 		addRow(checkGear);
 
 		JCheckBox carried = checkBox("Gear may be in inventory", rules.isGearInInventory(),
@@ -103,7 +105,6 @@ class BankTagDiffPanel extends PluginPanel {
 				check -> ruleStore.update(tag, r -> r.setCheckInventory(check)));
 		checkInventory.setToolTipText(
 				"Highlight inventory items in the layout which are not in your inventory.");
-		checkInventory.setEnabled(rules.isCheckEquipment());
 		addRow(checkInventory);
 
 		addRow(text("Left-click an item to ignore/unignore the slot."));
@@ -207,6 +208,15 @@ class BankTagDiffPanel extends PluginPanel {
 		// earlier ignore
 		if (item != null || ignored) {
 			label.setComponentPopupMenu(menu(view, position, item, rule, ignored));
+			label.addMouseListener(new MouseAdapter() {
+				@Override
+				public void mousePressed(MouseEvent e) {
+					// a popup trigger can be a left click, such as with control on macOS
+					if (SwingUtilities.isLeftMouseButton(e) && !e.isPopupTrigger()) {
+						clientThread.invoke(() -> ruleStore.setIgnored(view.getTag(), position, !ignored));
+					}
+				}
+			});
 		}
 		return label;
 	}
@@ -256,13 +266,15 @@ class BankTagDiffPanel extends PluginPanel {
 				menu.add(carried);
 			}
 
-			for (QuantityCompare compare : QuantityCompare.values()) {
-				String current = rule != null && rule.getCompare() == compare ? " (" + rule.getQuantity() + ")" : "";
-				JMenuItem option = new JMenuItem("Stack " + compare.getLabel() + current + "...");
-				option.addActionListener(e -> promptNumber(
-						"Highlight " + item.getName() + " unless the stack is " + compare.getLabel() + ":",
-						value -> ruleStore.updateItem(tag, itemId, r -> r.requireStack(compare, value))));
-				menu.add(option);
+			if (item.isStackable()) {
+				for (QuantityCompare compare : QuantityCompare.values()) {
+					String current = rule != null && rule.getCompare() == compare ? " (" + rule.getQuantity() + ")" : "";
+					JMenuItem option = new JMenuItem("Stack " + compare.getLabel() + current + "...");
+					option.addActionListener(e -> promptNumber(
+							"Highlight " + item.getName() + " unless the stack is " + compare.getLabel() + ":",
+							value -> ruleStore.updateItem(tag, itemId, r -> r.requireStack(compare, value))));
+					menu.add(option);
+				}
 			}
 
 			if (rule != null) {
