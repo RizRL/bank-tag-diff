@@ -36,27 +36,21 @@ public class LayoutRules {
 	}
 
 	/**
-	 * Drops the settings of slots which are now empty, and of items which are no longer in the layout. A layout without
-	 * any items is left alone, as Bank Tags saves one before filling it when a layout is turned on.
+	 * Drops the rules of items which are no longer in the layout. Ignored positions are kept, as empty slots can be
+	 * ignored too. A layout without any items is left alone, as Bank Tags saves one before filling it when a layout is
+	 * turned on.
 	 *
 	 * @param layout       the saved item id of each layout position, or -1
 	 * @param canonicalize maps an item id to the id which rules are keyed by
 	 * @return whether anything was dropped
 	 */
 	public boolean prune(int[] layout, IntUnaryOperator canonicalize) {
-		Set<Integer> positions = new HashSet<>();
 		Set<Integer> itemIds = new HashSet<>();
-		for (int position = 0; position < layout.length; ++position) {
-			if (layout[position] > -1 && layout[position] != ItemID.BANK_FILLER) {
-				positions.add(position);
-				itemIds.add(canonicalize.applyAsInt(layout[position]));
+		for (int itemId : layout) {
+			if (itemId > -1 && itemId != ItemID.BANK_FILLER) {
+				itemIds.add(canonicalize.applyAsInt(itemId));
 			}
 		}
-		if (positions.isEmpty()) {
-			return false;
-		}
-
-		// both must run, so no short circuit
-		return ignoredPositions.retainAll(positions) | items.keySet().retainAll(itemIds);
+		return !itemIds.isEmpty() && items.keySet().retainAll(itemIds);
 	}
 }

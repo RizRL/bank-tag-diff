@@ -2,6 +2,7 @@ package com.banktagdiff;
 
 import com.banktagdiff.diff.DiffCalculator;
 import com.banktagdiff.diff.Doses;
+import com.banktagdiff.diff.GameStorage;
 import com.banktagdiff.diff.LayoutSlots;
 import com.banktagdiff.highlight.DiffOverlay;
 import com.banktagdiff.rules.LayoutRules;
@@ -31,6 +32,7 @@ import net.runelite.api.events.ItemContainerChanged;
 import net.runelite.api.events.MenuEntryAdded;
 import net.runelite.api.events.MenuOpened;
 import net.runelite.api.events.ScriptPostFired;
+import net.runelite.api.events.VarbitChanged;
 import net.runelite.api.events.WidgetClosed;
 import net.runelite.api.gameval.InterfaceID;
 import net.runelite.api.gameval.InventoryID;
@@ -86,17 +88,26 @@ public class BankTagDiffPlugin extends Plugin {
 	private RuleStore ruleStore;
 
 	@Inject
+	private GameStorage storage;
+
+	@Inject
 	private DiffMenu diffMenu;
 
 	@Inject
 	private DiffOverlay overlay;
 
-	/** Positions in the open layout to highlight. Updated on events so that the overlay only has to look them up. */
+	/**
+	 * Positions in the open layout to highlight. Updated on events so that the
+	 * overlay only has to look them up.
+	 */
 	@Getter
 	private Set<Integer> mismatches = Collections.emptySet();
 
 	private BankTagDiffPanel panel;
-	/** Null while the plugin is stopped. Only used on the Swing thread, like the flag below. */
+	/**
+	 * Null while the plugin is stopped. Only used on the Swing thread, like the
+	 * flag below.
+	 */
 	private NavigationButton navigationButton;
 	private boolean navigationShown;
 	/** The view last given to the panel. Only used on the client thread. */
@@ -146,9 +157,17 @@ public class BankTagDiffPlugin extends Plugin {
 	}
 
 	@Subscribe
+	public void onVarbitChanged(VarbitChanged event) {
+		if (GameStorage.isContentsChange(event)) {
+			recompute();
+		}
+	}
+
+	@Subscribe
 	public void onConfigChanged(ConfigChanged event) {
 		boolean bankTags = BankTagsPlugin.CONFIG_GROUP.equals(event.getGroup());
-		// a profile switch also changes the tab list, but must not move or delete any settings
+		// a profile switch also changes the tab list, but must not move or delete any
+		// settings
 		if (bankTags && BankTagsPlugin.TAG_TABS_CONFIG.equals(event.getKey()) && ruleStore.isCurrentProfile()) {
 			clientThread.invoke(() -> ruleStore.onTabsChanged(event.getOldValue(), event.getNewValue()));
 		}
@@ -213,7 +232,8 @@ public class BankTagDiffPlugin extends Plugin {
 		Layout layout = bankTagsService.getActiveLayout();
 		pruneRules(tag);
 		LayoutRules rules = ruleStore.get(tag);
-		updatePanel(new LayoutView(tag, iconItemId(tag), layout != null, rules, slotItems(layout)));
+		Set<Integer> storagePositions = layout == null ? Collections.emptySet() : storage.positions(layout);
+		updatePanel(new LayoutView(tag, iconItemId(tag), layout != null, rules, slotItems(layout, storagePositions)));
 
 		if (layout == null || !rules.isEnabled()) {
 			mismatches = Collections.emptySet();
@@ -226,8 +246,9 @@ public class BankTagDiffPlugin extends Plugin {
 				.variation(ItemVariationMapping::map)
 				.doses(itemId -> Doses.of(itemManager.getItemComposition(itemId).getName()))
 				.rules(rules)
+				.storagePositions(storagePositions)
 				.build()
-				.mismatches(items(InventoryID.WORN), items(InventoryID.INV));
+				.mismatches(items(InventoryID.WORN), items(InventoryID.INV), storage.runes(), storage.quiverAmmo());
 	}
 
 	/** The icon chosen for a tag tab, or the spade Bank Tags uses by default. */
@@ -245,7 +266,8 @@ public class BankTagDiffPlugin extends Plugin {
 	}
 
 	/**
-	 * Matches the settings to the layout as saved by Bank Tags, rather than to the open layout, which may be an auto
+	 * Matches the settings to the layout as saved by Bank Tags, rather than to the
+	 * open layout, which may be an auto
 	 * layout the player has yet to keep.
 	 */
 	private void pruneRules(String tag) {
@@ -257,12 +279,13 @@ public class BankTagDiffPlugin extends Plugin {
 		}
 	}
 
-	private Map<Integer, LayoutView.SlotItem> slotItems(Layout layout) {
+	private Map<Integer, LayoutView.SlotItem> slotItems(Layout layout, Set<Integer> storagePositions) {
 		Map<Integer, LayoutView.SlotItem> items = new HashMap<>();
 		if (layout != null) {
 			for (int position = 0; position < layout.size(); ++position) {
 				int itemId = layout.getItemAtPos(position);
-				if (itemId > -1 && itemId != ItemID.BANK_FILLER && LayoutSlots.isMapped(position)) {
+				if (itemId > -1 && itemId != ItemID.BANK_FILLER
+						&& (LayoutSlots.isMapped(position) || storagePositions.contains(position))) {
 					int canonical = itemManager.canonicalize(itemId);
 					ItemComposition composition = itemManager.getItemComposition(canonical);
 					items.put(position,

@@ -3,6 +3,7 @@ package com.banktagdiff.rules;
 import com.banktagdiff.BankTagDiffConfig;
 import com.google.gson.Gson;
 import com.google.gson.JsonParseException;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.function.Consumer;
@@ -107,11 +108,15 @@ public class RuleStore {
 	}
 
 	public void setIgnored(String tag, int position, boolean ignored) {
+		setIgnored(tag, Collections.singleton(position), ignored);
+	}
+
+	public void setIgnored(String tag, Set<Integer> positions, boolean ignored) {
 		update(tag, rules -> {
 			if (ignored) {
-				rules.getIgnoredPositions().add(position);
+				rules.getIgnoredPositions().addAll(positions);
 			} else {
-				rules.getIgnoredPositions().remove(position);
+				rules.getIgnoredPositions().removeAll(positions);
 			}
 		});
 	}

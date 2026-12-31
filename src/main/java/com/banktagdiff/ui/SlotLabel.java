@@ -9,6 +9,7 @@ import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import javax.swing.JLabel;
 import javax.swing.SwingConstants;
+import lombok.Getter;
 import net.runelite.client.ui.ColorScheme;
 
 /**
@@ -19,16 +20,22 @@ public class SlotLabel extends JLabel {
 	private static final Font MARKER_FONT = new Font(Font.DIALOG, Font.BOLD, 14);
 	private static final Color VEIL = new Color(0, 0, 0, 160);
 
+	/** The layout position shown. */
+	@Getter
+	private final int position;
 	private final String marker;
-	private final boolean ignored;
+	@Getter
+	private boolean ignored;
 	private final boolean unchecked;
 
 	/**
+	 * @param position  the layout position shown
 	 * @param marker    drawn in the bottom right corner
 	 * @param ignored   whether this slot is ignored
 	 * @param unchecked whether the whole section this slot belongs to is not compared
 	 */
-	public SlotLabel(String marker, boolean ignored, boolean unchecked) {
+	public SlotLabel(int position, String marker, boolean ignored, boolean unchecked) {
+		this.position = position;
 		this.marker = marker;
 		this.ignored = ignored;
 		this.unchecked = unchecked;
@@ -36,6 +43,11 @@ public class SlotLabel extends JLabel {
 		setBackground(ColorScheme.DARKER_GRAY_COLOR);
 		setHorizontalAlignment(SwingConstants.CENTER);
 		setPreferredSize(SIZE);
+	}
+
+	public void setIgnored(boolean ignored) {
+		this.ignored = ignored;
+		repaint();
 	}
 
 	@Override

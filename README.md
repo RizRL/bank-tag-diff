@@ -10,12 +10,17 @@ Highlights items in a Bank Tag layout which differ from your equipment and inven
    "Auto layout: Default" does.
 2. Shift-right-click the tag tab and choose **Enable diff highlight**, or tick it in the side panel.
 
+Rune pouch runes and quiver ammo are compared too, where Bank Tags' default layout puts them: the first four
+positions of the row below the equipment, and the position right of the helmet. The layout must also contain the rune
+pouch or quiver itself.
+
 Zig-zag and hand-arranged layouts will give meaningless highlights.
 
 ## Side panel
 
-Shows the open tab's equipment and inventory. Once highlighting is enabled, choose what is checked, left-click a slot
-to ignore it, or right-click an item to edit its rules.
+Shows the open tab's equipment and inventory. Once highlighting is enabled, choose what is checked, left-click or drag
+across slots to ignore them, or right-click an item to edit its rules. Empty equipment and inventory slots can be ignored too, and stay
+ignored when an item is later put there.
 
 ![The Bank Tag Diff side panel](docs/side-panel.png)
 
@@ -42,7 +47,7 @@ Highlight colors and styles are set in the plugin config.
 
 ## Limitations
 
-- The rune pouch and quiver are not compared.
+- Item rules are shared by every copy of an item, so a rune's stack size rule applies in both the pouch and inventory.
 - Empty layout slots are never highlighted.
 
 ## AI Disclosure

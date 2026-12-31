@@ -22,19 +22,28 @@ public class DiffCalculatorTest {
 	private static final int GLORY_4 = 200;
 	private static final int GLORY_1 = 201;
 	private static final int RUNE = 300;
+	private static final int POUCH = 400;
+	private static final int QUIVER = 500;
+	private static final int ARROW = 600;
 
 	private final Map<Integer, Integer> layout = new HashMap<>();
 	private final LayoutRules rules = new LayoutRules();
 
 	private Set<Integer> mismatches(Item[] equipment, Item[] inventory) {
+		return mismatches(equipment, inventory, null, null);
+	}
+
+	private Set<Integer> mismatches(Item[] equipment, Item[] inventory, Item[] runes, Item ammo) {
 		return DiffCalculator.builder()
 				.layout(position -> layout.getOrDefault(position, -1))
 				.canonicalize(id -> id == NOTED_SWORD ? SWORD : id)
 				.variation(id -> id == GLORY_1 ? GLORY_4 : id)
 				.doses(id -> id == GLORY_4 ? 4 : id == GLORY_1 ? 1 : -1)
 				.rules(rules)
+				.storagePositions(LayoutSlots.storagePositions(position -> layout.getOrDefault(position, -1),
+						id -> id == QUIVER, id -> id == POUCH, id -> id == RUNE))
 				.build()
-				.mismatches(equipment, inventory);
+				.mismatches(equipment, inventory, runes, ammo);
 	}
 
 	private static Item[] items(Item... items) {
@@ -242,6 +251,58 @@ public class DiffCalculatorTest {
 	}
 
 	@Test
+	public void runePouchHoldsRunesInAnyOrder() {
+		layout.put(4, POUCH);
+		layout.put(40, RUNE);
+		Item[] inventory = items(new Item(POUCH, 1));
+
+		assertEquals(positions(40), mismatches(null, inventory));
+		assertTrue(mismatches(null, inventory, items(null, new Item(RUNE, 5)), null).isEmpty());
+
+		ItemRule rule = new ItemRule();
+		rule.requireStack(QuantityCompare.AT_LEAST, 10);
+		rules.getItems().put(RUNE, rule);
+		assertEquals(positions(40), mismatches(null, inventory, items(new Item(RUNE, 5)), null));
+
+		rules.setCheckInventory(false);
+		assertTrue(mismatches(null, inventory).isEmpty());
+	}
+
+	@Test
+	public void runePositionsNeedAPouchInTheLayout() {
+		layout.put(40, RUNE);
+		assertTrue(mismatches(null, null).isEmpty());
+
+		layout.put(4, POUCH);
+		layout.put(41, SWORD);
+		assertEquals(positions(40), mismatches(null, items(new Item(POUCH, 1))));
+	}
+
+	@Test
+	public void quiverAmmoIsGear() {
+		layout.put(GearSlot.CAPE.getPosition(), QUIVER);
+		layout.put(LayoutSlots.QUIVER_POSITION, ARROW);
+		rules.getIgnoredPositions().add(GearSlot.CAPE.getPosition());
+
+		assertEquals(positions(2), mismatches(null, null));
+		assertTrue(mismatches(null, null, null, new Item(ARROW, 1)).isEmpty());
+		assertEquals(positions(2), mismatches(null, items(new Item(ARROW, 1))));
+
+		rules.setGearInInventory(true);
+		assertTrue(mismatches(null, items(new Item(ARROW, 1))).isEmpty());
+
+		rules.setGearInInventory(false);
+		rules.setCheckEquipment(false);
+		assertTrue(mismatches(null, null).isEmpty());
+	}
+
+	@Test
+	public void quiverPositionNeedsAQuiverInTheLayout() {
+		layout.put(LayoutSlots.QUIVER_POSITION, ARROW);
+		assertTrue(mismatches(null, null).isEmpty());
+	}
+
+	@Test
 	public void dosesAreReadFromNames() {
 		assertEquals(4, Doses.of("Prayer potion(4)"));
 		assertEquals(8, Doses.of("Ring of dueling(8)"));
@@ -266,7 +327,7 @@ public class DiffCalculatorTest {
 	}
 
 	@Test
-	public void pruneDropsSettingsOfEmptiedSlotsAndRemovedItems() {
+	public void pruneDropsRulesOfRemovedItemsButKeepsIgnoredSlots() {
 		rules.getIgnoredPositions().add(4);
 		rules.getIgnoredPositions().add(5);
 		rules.getItems().put(SWORD, new ItemRule());
@@ -274,7 +335,7 @@ public class DiffCalculatorTest {
 
 		assertTrue(rules.prune(new int[] { -1, -1, -1, -1, NOTED_SWORD, ItemID.BANK_FILLER },
 				id -> id == NOTED_SWORD ? SWORD : id));
-		assertEquals(positions(4), rules.getIgnoredPositions());
+		assertEquals(Set.of(4, 5), rules.getIgnoredPositions());
 		assertEquals(positions(SWORD), rules.getItems().keySet());
 		assertFalse(rules.prune(new int[] { -1, -1, -1, -1, SWORD }, id -> id));
 	}

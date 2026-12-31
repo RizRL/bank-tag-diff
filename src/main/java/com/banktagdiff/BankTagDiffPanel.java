@@ -15,10 +15,13 @@ import java.awt.Dimension;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
+import java.awt.Point;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.IntConsumer;
 import javax.inject.Inject;
@@ -51,7 +54,7 @@ class BankTagDiffPanel extends PluginPanel {
 	private static final Dimension ICON_SIZE = new Dimension(36, 32);
 	private static final String ANYWHERE_SYMBOL = "\u2194";
 	// the RuneScape fonts lack some of the marker symbols, so those use another
-	private static final String HELP = "<html>Left-click a slot to ignore or stop ignoring it.<br>"
+	private static final String HELP = "<html>Left-click or drag across slots to ignore or stop ignoring them.<br>"
 			+ "Right-click an item to change its rules.<br><br>"
 			+ "<font face='Dialog'>*</font> any variation<br>"
 			+ "<font face='Dialog'>\u2265 \u2264 =</font> dose or stack size checked<br>"
@@ -63,6 +66,13 @@ class BankTagDiffPanel extends PluginPanel {
 	private final ClientThread clientThread;
 	private final RuleStore ruleStore;
 	private final JPanel content = new JPanel();
+	/** The positions covered by the current left drag, or null while there is none. */
+	private Set<Integer> painted;
+	/** Whether the current drag ignores slots, or stops ignoring them. */
+	private boolean paintIgnored;
+	/** A view which arrived during a drag, to be shown once it ends. */
+	private LayoutView deferredView;
+	private boolean viewDeferred;
 
 	@Inject
 	private BankTagDiffPanel(ItemManager itemManager, ClientThread clientThread, RuleStore ruleStore) {
@@ -77,6 +87,13 @@ class BankTagDiffPanel extends PluginPanel {
 
 	/** @param view the open tag tab, or null if none is open */
 	void display(LayoutView view) {
+		// rebuilding would remove the slot which the mouse is being dragged from
+		if (painted != null) {
+			deferredView = view;
+			viewDeferred = true;
+			return;
+		}
+
 		content.removeAll();
 		if (view == null) {
 			addRow(emptyState("No tag tab open", "Open a tag tab in your bank."));
@@ -109,7 +126,7 @@ class BankTagDiffPanel extends PluginPanel {
 		JCheckBox checkGear = checkBox("Check gear", rules.isCheckEquipment(),
 				check -> ruleStore.update(tag, r -> r.setCheckEquipment(check)));
 		checkGear.setToolTipText(
-				"Highlight gear in the layout which is not worn.");
+				"Highlight gear in the layout which is not worn, and ammo which is not in your quiver.");
 		addRow(checkGear);
 
 		JCheckBox carried = checkBox("Gear may be in inventory", rules.isGearInInventory(),
@@ -122,11 +139,16 @@ class BankTagDiffPanel extends PluginPanel {
 		JCheckBox checkInventory = checkBox("Check inventory", rules.isCheckInventory(),
 				check -> ruleStore.update(tag, r -> r.setCheckInventory(check)));
 		checkInventory.setToolTipText(
-				"Highlight inventory items in the layout which are not in your inventory.");
+				"Highlight inventory items and runes which are not in your inventory or rune pouch.");
 		addRow(checkInventory);
 
 		addRow(title("Gear"));
 		addRow(grid(view, 0, EQUIPMENT_COLUMNS, EQUIPMENT_ROWS, !rules.isCheckEquipment()));
+		if (view.getItems().keySet().stream().anyMatch(LayoutSlots::isRunePouchPosition)) {
+			addRow(title("Rune pouch"));
+			addRow(grid(view, LayoutSlots.RUNE_POUCH_POSITION, LayoutSlots.RUNE_POUCH_SIZE, 1,
+					!rules.isCheckInventory()));
+		}
 		addRow(title("Inventory"));
 		addRow(grid(view, LayoutSlots.INVENTORY_COLUMN, LayoutSlots.INVENTORY_WIDTH, LayoutSlots.INVENTORY_ROWS,
 				!rules.isCheckInventory()));
@@ -196,15 +218,16 @@ class BankTagDiffPanel extends PluginPanel {
 		return box;
 	}
 
-	private JPanel grid(LayoutView view, int firstColumn, int columns, int rows, boolean unchecked) {
+	private JPanel grid(LayoutView view, int firstPosition, int columns, int rows, boolean unchecked) {
 		JPanel grid = new JPanel(new GridBagLayout());
 		GridBagConstraints constraints = new GridBagConstraints();
 		constraints.insets = new Insets(1, 1, 1, 1);
 
 		for (int row = 0; row < rows; ++row) {
 			for (int column = 0; column < columns; ++column) {
-				int position = row * LayoutSlots.ROW_WIDTH + firstColumn + column;
-				if (LayoutSlots.isMapped(position)) {
+				int position = firstPosition + row * LayoutSlots.ROW_WIDTH + column;
+				// the quiver and rune pouch positions only have a slot while the view has an item for them
+				if (LayoutSlots.isMapped(position) || view.getItems().containsKey(position)) {
 					constraints.gridx = column;
 					constraints.gridy = row;
 					grid.add(slot(view, position, unchecked), constraints);
@@ -228,19 +251,17 @@ class BankTagDiffPanel extends PluginPanel {
 			notes.add("ignored");
 		}
 
-		SlotLabel label = new SlotLabel(marker, ignored, unchecked);
+		SlotLabel label = new SlotLabel(position, marker, ignored, unchecked);
 		if (item != null) {
 			itemManager.getImage(item.getItemId()).addTo(label);
-			label.setToolTipText(
-					notes.isEmpty() ? item.getName() : item.getName() + " (" + String.join(", ", notes) + ")");
 		}
-		// an empty slot is never highlighted, so it only needs a menu to undo an earlier ignore
-		if (item != null || ignored) {
-			label.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-			label.setComponentPopupMenu(menu(view, position, item, rule, ignored));
-			label.addMouseListener(slotMouseListener(label,
-					() -> ruleStore.setIgnored(view.getTag(), position, !ignored)));
-		}
+		String name = item == null ? "Empty slot" : item.getName();
+		label.setToolTipText(notes.isEmpty() ? name : name + " (" + String.join(", ", notes) + ")");
+		label.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+		label.setComponentPopupMenu(menu(view, position, item, rule, ignored));
+		MouseAdapter mouse = slotMouseListener(view.getTag(), label);
+		label.addMouseListener(mouse);
+		label.addMouseMotionListener(mouse);
 		return label;
 	}
 
@@ -269,15 +290,18 @@ class BankTagDiffPanel extends PluginPanel {
 			marker += ANYWHERE_SYMBOL;
 			notes.add("anywhere in inventory");
 		}
-		if (rule.getCarried() != null && !inventory) {
+		if (rule.getCarried() != null && !inventory && !LayoutSlots.isRunePouchPosition(position)) {
 			marker += rule.getCarried() ? ANYWHERE_SYMBOL : "!";
 			notes.add(rule.getCarried() ? "may be in inventory" : "must be worn");
 		}
 		return marker;
 	}
 
-	/** Highlights a slot under the mouse, and runs an action on the client thread when it is left-clicked. */
-	private MouseAdapter slotMouseListener(SlotLabel label, Runnable leftClick) {
+	/**
+	 * Highlights a slot under the mouse. A left click toggles whether it is ignored, and dragging on from there gives the
+	 * same setting to each slot passed over. The changes are saved together when the button is released.
+	 */
+	private MouseAdapter slotMouseListener(String tag, SlotLabel label) {
 		return new MouseAdapter() {
 			@Override
 			public void mouseEntered(MouseEvent e) {
@@ -293,10 +317,54 @@ class BankTagDiffPanel extends PluginPanel {
 			public void mousePressed(MouseEvent e) {
 				// a popup trigger can be a left click, such as with control on macOS
 				if (SwingUtilities.isLeftMouseButton(e) && !e.isPopupTrigger()) {
-					clientThread.invoke(leftClick);
+					painted = new HashSet<>();
+					paintIgnored = !label.isIgnored();
+					paint(label);
+				}
+			}
+
+			@Override
+			public void mouseDragged(MouseEvent e) {
+				if (painted == null || !SwingUtilities.isLeftMouseButton(e)) {
+					return;
+				}
+
+				// drag events all go to the slot the button was pressed on, so find the one under the mouse
+				Point point = SwingUtilities.convertPoint(label, e.getPoint(), content);
+				Component target = SwingUtilities.getDeepestComponentAt(content, point.x, point.y);
+				if (target instanceof SlotLabel && content.getVisibleRect().contains(point)) {
+					paint((SlotLabel) target);
+				}
+			}
+
+			@Override
+			public void mouseReleased(MouseEvent e) {
+				if (SwingUtilities.isLeftMouseButton(e)) {
+					finishPainting(tag);
 				}
 			}
 		};
+	}
+
+	private void paint(SlotLabel label) {
+		painted.add(label.getPosition());
+		label.setIgnored(paintIgnored);
+	}
+
+	/** Ends a drag, and saves what it covered. */
+	private void finishPainting(String tag) {
+		if (painted == null) {
+			return;
+		}
+
+		Set<Integer> positions = painted;
+		boolean ignored = paintIgnored;
+		painted = null;
+		if (viewDeferred) {
+			viewDeferred = false;
+			display(deferredView);
+		}
+		clientThread.invoke(() -> ruleStore.setIgnored(tag, positions, ignored));
 	}
 
 	private JPopupMenu menu(LayoutView view, int position, LayoutView.SlotItem item, ItemRule rule, boolean ignored) {
@@ -332,7 +400,7 @@ class BankTagDiffPanel extends PluginPanel {
 					clientThread.invoke(() -> ruleStore.updateItem(tag, itemId, r -> r.setAnySlot(value)));
 				});
 				menu.add(anySlot);
-			} else {
+			} else if (!LayoutSlots.isRunePouchPosition(position)) {
 				JCheckBoxMenuItem carried = new JCheckBoxMenuItem("May be in inventory",
 						view.getRules().mayBeCarried(itemId));
 				carried.addActionListener(e -> {

@@ -2,6 +2,7 @@ package com.banktagdiff.ui;
 
 import com.banktagdiff.BankTagDiffConfig;
 import com.banktagdiff.diff.Doses;
+import com.banktagdiff.diff.GameStorage;
 import com.banktagdiff.diff.LayoutSlots;
 import com.banktagdiff.rules.ItemRule;
 import com.banktagdiff.rules.LayoutRules;
@@ -27,7 +28,8 @@ import net.runelite.client.plugins.banktags.tabs.Layout;
 import net.runelite.client.util.Text;
 
 /**
- * The right-click options on tag tabs and on the items of a highlighted layout. These only change this plugin's config.
+ * The right-click options on tag tabs and on the items of a highlighted layout.
+ * These only change this plugin's config.
  */
 @Singleton
 public class DiffMenu {
@@ -52,6 +54,9 @@ public class DiffMenu {
 
 	@Inject
 	private RuleStore ruleStore;
+
+	@Inject
+	private GameStorage storage;
 
 	@Inject
 	private BankTagDiffConfig config;
@@ -103,7 +108,7 @@ public class DiffMenu {
 
 		int position = item.getParam0();
 		int itemId = layout.getItemAtPos(position);
-		if (itemId > -1 && LayoutSlots.isMapped(position)) {
+		if (itemId > -1 && (LayoutSlots.isMapped(position) || storage.positions(layout).contains(position))) {
 			addItemMenu(index, tag, position, itemManager.canonicalize(itemId), item.getTarget());
 		}
 	}
@@ -139,7 +144,7 @@ public class DiffMenu {
 		if (LayoutSlots.isInventoryPosition(position)) {
 			addOption(menu, "Anywhere in inventory: " + (rule.isAnySlot() ? "on" : "off"),
 					() -> ruleStore.updateItem(tag, itemId, r -> r.setAnySlot(!r.isAnySlot())));
-		} else {
+		} else if (!LayoutSlots.isRunePouchPosition(position)) {
 			boolean carried = rules.mayBeCarried(itemId);
 			addOption(menu, "May be in inventory: " + (carried ? "on" : "off"),
 					() -> ruleStore.setCarried(tag, itemId, !carried));
@@ -163,7 +168,8 @@ public class DiffMenu {
 	}
 
 	private static void addOption(Menu menu, String option, Runnable action) {
-		// inserting at 0 lists the options from top to bottom in the order they are added
+		// inserting at 0 lists the options from top to bottom in the order they are
+		// added
 		menu.createMenuEntry(0)
 				.setOption(option)
 				.setType(MenuAction.RUNELITE)

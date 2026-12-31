@@ -4,19 +4,21 @@ import com.banktagdiff.rules.ItemRule;
 import com.banktagdiff.rules.LayoutRules;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.function.IntUnaryOperator;
+import java.util.stream.IntStream;
 import lombok.Builder;
 import lombok.Value;
 import net.runelite.api.Item;
 import net.runelite.api.gameval.ItemID;
 
 /**
- * Finds the layout positions whose item is not in the matching equipment or inventory slot. Items which the rules allow
- * to be elsewhere in the inventory are only highlighted if they are not there either.
+ * Finds the layout positions whose item is not in the matching equipment or inventory slot, quiver or rune pouch. Items
+ * which the rules allow to be elsewhere in the inventory are only highlighted if they are not there either.
  */
 @Builder
 public class DiffCalculator {
@@ -37,6 +39,9 @@ public class DiffCalculator {
 	/** The doses in an item's name, or -1. */
 	private final IntUnaryOperator doses;
 	private final LayoutRules rules;
+	/** The quiver and rune pouch positions to compare, from {@link LayoutSlots#storagePositions}. */
+	@Builder.Default
+	private final Set<Integer> storagePositions = Collections.emptySet();
 
 	/** A layout item which any free inventory slot can satisfy. */
 	@Value
@@ -51,8 +56,10 @@ public class DiffCalculator {
 	/**
 	 * @param equipment worn items, or null if nothing is worn
 	 * @param inventory inventory items, or null if the inventory is empty
+	 * @param runes     rune pouch contents, or null if no rune pouch is carried
+	 * @param ammo      quiver ammo, or null if it is empty or no quiver is worn or carried
 	 */
-	public Set<Integer> mismatches(Item[] equipment, Item[] inventory) {
+	public Set<Integer> mismatches(Item[] equipment, Item[] inventory, Item[] runes, Item ammo) {
 		Set<Integer> mismatches = new HashSet<>();
 		Item[] held = inventory == null ? NO_ITEMS : inventory;
 		// the index of the claim each inventory slot counts for, or FREE or TAKEN
@@ -62,10 +69,12 @@ public class DiffCalculator {
 
 		if (rules.isCheckInventory()) {
 			checkInventory(held, owners, claims, mismatches);
+			checkRunePouch(runes == null ? NO_ITEMS : runes, mismatches);
 		}
 		// gear claims after the inventory, so that an item the inventory layout needs is not counted as gear
 		if (rules.isCheckEquipment()) {
 			checkEquipment(equipment == null ? NO_ITEMS : equipment, claims, mismatches);
+			checkQuiver(new Item[] { ammo }, claims, mismatches);
 		}
 
 		for (int index = 0; index < claims.size(); ++index) {
@@ -107,9 +116,40 @@ public class DiffCalculator {
 				continue;
 			}
 
-			if (rules.mayBeCarried(wanted)) {
-				claims.add(new Claim(position, wanted, NO_HOME));
-			} else {
+			missingGear(position, wanted, claims, mismatches);
+		}
+	}
+
+	private void checkQuiver(Item[] ammo, List<Claim> claims, Set<Integer> mismatches) {
+		int position = LayoutSlots.QUIVER_POSITION;
+		if (!storagePositions.contains(position)) {
+			return;
+		}
+
+		int wanted = wantedAt(position);
+		if (wanted != -1 && !matches(wanted, ammo, 0)) {
+			missingGear(position, wanted, claims, mismatches);
+		}
+	}
+
+	/** Gear which is not equipped may still be allowed in the inventory. */
+	private void missingGear(int position, int wanted, List<Claim> claims, Set<Integer> mismatches) {
+		if (rules.mayBeCarried(wanted)) {
+			claims.add(new Claim(position, wanted, NO_HOME));
+		} else {
+			mismatches.add(position);
+		}
+	}
+
+	/** Runes may be in the pouch in any order. */
+	private void checkRunePouch(Item[] runes, Set<Integer> mismatches) {
+		for (int position : storagePositions) {
+			if (!LayoutSlots.isRunePouchPosition(position)) {
+				continue;
+			}
+
+			int wanted = wantedAt(position);
+			if (wanted != -1 && IntStream.range(0, runes.length).noneMatch(slot -> matches(wanted, runes, slot))) {
 				mismatches.add(position);
 			}
 		}
