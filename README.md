@@ -5,8 +5,7 @@ wrong with your loadout before leaving the bank.
 
 Requires the built-in **Bank Tags** plugin.
 
-<!-- Screenshot: add docs/bank-highlight.png, then replace this comment with
-     ![Highlighted items in a bank layout](docs/bank-highlight.png) -->
+![Highlighted items in a bank layout](docs/bank-highlight.png)
 
 ## Usage
 
@@ -26,8 +25,7 @@ highlighting is enabled you can turn the gear or inventory check off for that ta
 inventory instead of worn, left-click a slot to ignore or stop ignoring it, and right-click an item to edit its rules.
 Hover the **?** beside the tab name for a reminder.
 
-<!-- Screenshot: add docs/side-panel.png, then replace this comment with
-     ![The Bank Tag Diff side panel](docs/side-panel.png) -->
+![The Bank Tag Diff side panel](docs/side-panel.png)
 
 A slot shows `*` when any variation is accepted, `≥` or `≤` with a number when the doses are checked, `≥`, `≤` or
 `=` alone when the stack size is checked, and `↔` when the item may be anywhere in the inventory. A gear item shows
@@ -50,9 +48,9 @@ transparency.
 
 | Setting | Options |
 | --- | --- |
+| Fill style | Box, Background Only, Item Silhouette |
 | Outline style | Box, Corner Brackets, Item Silhouette |
 | Outline width | 1 to 5 |
-| Fill style | Box, Background Only, Item Silhouette |
 
 ## Item rules
 
@@ -77,9 +75,6 @@ in that tag tab. Noted items count as the unnoted item.
 Everything is kept in the RuneLite config, with one JSON value for the settings of each layout. Each RuneLite profile
 has its own settings.
 
-To use them on another computer, log in to a RuneLite account on both, turn on sync for the profile in the profiles
-panel, and install the plugin on both. Bank Tags' tabs and layouts sync along with them.
-
 - Renaming a tag tab keeps its settings. Deleting the tab deletes them, as does merging the tab into another one.
 - Removing an item from a layout drops that item's rule, and emptying a slot stops it being ignored. Moving an item
   keeps its rule.
@@ -90,3 +85,7 @@ panel, and install the plugin on both. Bank Tags' tabs and layouts sync along wi
 - Only equipment and inventory are compared, not the rune pouch or quiver.
 - Empty layout slots are never highlighted.
 - A tag tab renamed or deleted while this plugin is off does not take its settings with it.
+
+## AI Disclosure
+
+This disclosure is human-written, however this plugin was written by Claude Code via the VSCode plugin. No AI art is used (the side panel icon is drawn via code).
