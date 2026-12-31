@@ -87,7 +87,7 @@ public class BankTagDiffPlugin extends Plugin {
 	@Getter
 	private Set<Integer> mismatches = Collections.emptySet();
 
-	private DiffPanel panel;
+	private BankTagDiffPanel panel;
 	/**
 	 * Null while the plugin is stopped. Only used on the Swing thread, like the
 	 * flag below.
@@ -99,7 +99,7 @@ public class BankTagDiffPlugin extends Plugin {
 
 	@Override
 	protected void startUp() {
-		panel = injector.getInstance(DiffPanel.class);
+		panel = injector.getInstance(BankTagDiffPanel.class);
 		navigationButton = NavigationButton.builder()
 				.tooltip("Bank Tag Diff")
 				.icon(icon())
@@ -258,7 +258,7 @@ public class BankTagDiffPlugin extends Plugin {
 	private void updatePanel(LayoutView latest) {
 		if (!Objects.equals(view, latest)) {
 			view = latest;
-			DiffPanel target = panel;
+			BankTagDiffPanel target = panel;
 			SwingUtilities.invokeLater(() -> target.display(latest));
 		}
 	}

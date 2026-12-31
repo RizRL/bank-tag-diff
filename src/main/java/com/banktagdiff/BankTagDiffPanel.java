@@ -32,7 +32,7 @@ import net.runelite.client.util.QuantityFormatter;
  * layout, and edits its settings. Changes are
  * saved on the client thread; the plugin then hands back a new view.
  */
-class DiffPanel extends PluginPanel {
+class BankTagDiffPanel extends PluginPanel {
 	private static final int ROW_WIDTH = 8;
 	private static final int ROWS = 7;
 	private static final int EQUIPMENT_ROWS = 5;
@@ -45,7 +45,7 @@ class DiffPanel extends PluginPanel {
 	private final JPanel content = new JPanel();
 
 	@Inject
-	private DiffPanel(ItemManager itemManager, ClientThread clientThread, RuleStore ruleStore) {
+	private BankTagDiffPanel(ItemManager itemManager, ClientThread clientThread, RuleStore ruleStore) {
 		this.itemManager = itemManager;
 		this.clientThread = clientThread;
 		this.ruleStore = ruleStore;
@@ -84,21 +84,34 @@ class DiffPanel extends PluginPanel {
 		}
 
 		LayoutRules rules = view.getRules();
-		addRow(checkBox("Check gear", rules.isCheckEquipment(),
-				check -> ruleStore.update(tag, r -> r.setCheckEquipment(check))));
+
+		JCheckBox checkGear = checkBox("Check gear", rules.isCheckEquipment(),
+				check -> ruleStore.update(tag, r -> r.setCheckEquipment(check)));
+		checkGear.setToolTipText(
+				"Highlight gear in the layout which is not worn.");
+		checkGear.setEnabled(rules.isGearInInventory());
+		addRow(checkGear);
+
 		JCheckBox carried = checkBox("Gear may be in inventory", rules.isGearInInventory(),
 				allow -> ruleStore.update(tag, r -> r.setGearInInventory(allow)));
 		carried.setToolTipText(
 				"Do not highlight gear which is carried instead of worn. Right-click a gear item to override this.");
 		carried.setEnabled(rules.isCheckEquipment());
 		addRow(carried);
-		addRow(checkBox("Check inventory", rules.isCheckInventory(),
-				check -> ruleStore.update(tag, r -> r.setCheckInventory(check))));
+
+		JCheckBox checkInventory = checkBox("Check inventory", rules.isCheckInventory(),
+				check -> ruleStore.update(tag, r -> r.setCheckInventory(check)));
+		checkInventory.setToolTipText(
+				"Highlight inventory items in the layout which are not in your inventory.");
+		checkInventory.setEnabled(rules.isCheckEquipment());
+		addRow(checkInventory);
+
+		addRow(text("Left-click an item to ignore/unignore the slot."));
+		addRow(text("Right-click an item to change its rules."));
 		addRow(title("Gear"));
 		addRow(grid(view, 0, EQUIPMENT_COLUMNS, EQUIPMENT_ROWS, !rules.isCheckEquipment()));
 		addRow(title("Inventory"));
 		addRow(grid(view, INVENTORY_COLUMN, ROW_WIDTH - INVENTORY_COLUMN, ROWS, !rules.isCheckInventory()));
-		addRow(text("Right-click an item to change its rules."));
 	}
 
 	private void addRow(JComponent component) {
