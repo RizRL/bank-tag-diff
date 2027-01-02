@@ -52,4 +52,4 @@ Highlight colors and styles are set in the plugin config.
 
 ## AI Disclosure
 
-This disclosure is human-written, however this plugin was written by Claude Code via the VSCode plugin. No AI art is used (the side panel icon is drawn via code).
+This plugin was written by AI. No AI art is used.
